@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './tokens.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -16,12 +17,12 @@
  */
 
 :root {
-    --brand-navy: #032d60;
-    --brand-blue: #0176d3;
-    --brand-sky: #4aa8f0;
-    --brand-white: #ffffff;
-    --brand-ink: #181818;
-    --brand-bg: #f3f3f3;
+    --brand-navy: #122235;
+    --brand-blue: #e6c85c;
+    --brand-sky: #f1d979;
+    --brand-white: #f5f3ee;
+    --brand-ink: #0b0c0c;
+    --brand-bg: #f7f3e8;
     --font-brand: Manrope, 'Segoe UI', Arial, sans-serif;
     --color-primary: #f5f3ee;
     --color-secondary: #e6c85c;
@@ -557,6 +558,10 @@ html.light {
 }
 
 .relata-logo {
+    --relata-tile: var(--color-secondary);
+    --relata-stroke: var(--brand-ink);
+    --relata-node: var(--brand-ink);
+    --relata-accent: var(--color-sidebar-text);
     display: inline-flex;
     align-items: center;
     flex-wrap: nowrap;
@@ -565,6 +570,21 @@ html.light {
     font-family: var(--font-brand);
     line-height: 1;
     white-space: nowrap;
+}
+
+html.light .relata-logo {
+    --relata-tile: var(--color-accent-navy);
+    --relata-stroke: var(--brand-white);
+    --relata-node: var(--brand-white);
+    --relata-accent: var(--color-accent-butter);
+}
+
+.relata-logo--dark,
+html.light .relata-logo--dark {
+    --relata-tile: var(--color-accent-butter);
+    --relata-stroke: var(--brand-ink);
+    --relata-node: var(--brand-ink);
+    --relata-accent: var(--color-sidebar-text);
 }
 
 .relata-logo__mark {
@@ -585,11 +605,12 @@ html.light {
     font-size: var(--relata-text, 36px);
     letter-spacing: -0.025em;
     line-height: 1;
-    color: var(--brand-navy);
+    color: var(--color-text);
 }
 
-.relata-logo--dark .relata-logo__word {
-    color: var(--brand-white);
+.relata-logo--dark .relata-logo__word,
+html.light .relata-logo--dark .relata-logo__word {
+    color: var(--color-sidebar-text);
 }
 
 .relata-logo__tagline {
@@ -598,7 +619,15 @@ html.light {
     font-size: var(--relata-tagline, 0.77rem);
     line-height: 1.15;
     letter-spacing: 0;
-    color: var(--brand-blue);
+    color: var(--color-secondary);
+}
+
+html.light .relata-logo__tagline {
+    color: var(--color-accent-butter-deep);
+}
+
+html.light .relata-logo--dark .relata-logo__tagline {
+    color: var(--color-accent-butter);
 }
 
 .relata-header-link {
@@ -610,12 +639,8 @@ html.light {
 }
 
 .relata-header-link:focus-visible {
-    outline: 2px solid var(--brand-sky);
+    outline: 2px solid var(--color-secondary);
     outline-offset: 3px;
-}
-
-.relata-brand-bar {
-    background-color: var(--brand-navy);
 }
 
 @media (max-width: 359px) {
