@@ -39,16 +39,10 @@
     aria-label="Application"
     tabindex="-1"
 >
-    <div class="flex h-16 items-center gap-3 border-b border-border px-4">
-        <span class="flex size-9 items-center justify-center rounded-lg bg-secondary text-[#171717]" aria-hidden="true">
-            <x-ui.icon name="building-skyscraper" :size="20" />
-        </span>
-        <div class="min-w-0">
-            <a href="{{ route('home') }}" class="block truncate font-headline text-base font-semibold text-primary no-underline hover:text-primary">
-                {{ $brand }}
-            </a>
-            <p class="truncate text-[0.65rem] font-semibold uppercase tracking-wider text-muted">Sales &amp; Service</p>
-        </div>
+    <div class="relata-brand-bar flex h-16 items-center border-b border-white/10 px-4">
+        <a href="{{ route('home') }}" class="relata-header-link" aria-label="Relata, home">
+            <x-logo size="sm" theme="dark" />
+        </a>
     </div>
 
     <nav class="flex-1 overflow-y-auto px-2 py-4" aria-label="Primary">

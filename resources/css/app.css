@@ -16,6 +16,13 @@
  */
 
 :root {
+    --brand-navy: #032d60;
+    --brand-blue: #0176d3;
+    --brand-sky: #4aa8f0;
+    --brand-white: #ffffff;
+    --brand-ink: #181818;
+    --brand-bg: #f3f3f3;
+    --font-brand: Manrope, 'Segoe UI', Arial, sans-serif;
     --color-primary: #f5f3ee;
     --color-secondary: #e6c85c;
     --color-page: #0a0a0a;
@@ -546,5 +553,80 @@ html.light {
     .crm-shell,
     #crm-sidebar {
         transition: none !important;
+    }
+}
+
+.relata-logo {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--relata-gap, 0.5rem);
+    max-width: 100%;
+    font-family: var(--font-brand);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.relata-logo__mark {
+    width: var(--relata-mark, 56px);
+    height: var(--relata-mark, 56px);
+    flex: none;
+}
+
+.relata-logo__copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.relata-logo__word {
+    font-weight: 800;
+    font-size: var(--relata-text, 36px);
+    letter-spacing: -0.025em;
+    line-height: 1;
+    color: var(--brand-navy);
+}
+
+.relata-logo--dark .relata-logo__word {
+    color: var(--brand-white);
+}
+
+.relata-logo__tagline {
+    margin-top: 0.15em;
+    font-weight: 600;
+    font-size: var(--relata-tagline, 0.77rem);
+    line-height: 1.15;
+    letter-spacing: 0;
+    color: var(--brand-blue);
+}
+
+.relata-header-link {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    border-radius: 0.5rem;
+    text-decoration: none;
+}
+
+.relata-header-link:focus-visible {
+    outline: 2px solid var(--brand-sky);
+    outline-offset: 3px;
+}
+
+.relata-brand-bar {
+    background-color: var(--brand-navy);
+}
+
+@media (max-width: 359px) {
+    .relata-header-link .relata-logo__copy {
+        display: none;
+    }
+
+    .relata-logo--lg {
+        --relata-mark: 56px;
+        --relata-text: 36px;
+        --relata-gap: 11.88px;
+        --relata-tagline: 7.704px;
     }
 }

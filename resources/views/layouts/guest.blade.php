@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name', 'CRM System'))</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Manrope:wght@600;800&display=swap" rel="stylesheet">
     <script>
         (() => {
             try {
@@ -31,11 +33,7 @@
     </a>
 
     <header class="border-b border-border bg-sidebar text-sidebar-text">
-        <div class="mx-auto flex max-w-lg items-center justify-between px-4 py-4">
-            <a href="{{ route('login') }}" class="flex items-center gap-2 font-headline text-lg font-semibold text-primary no-underline hover:text-primary">
-                <span class="flex size-9 items-center justify-center rounded-lg bg-secondary text-sm font-bold text-[#171717]" aria-hidden="true">C</span>
-                {{ config('app.name', 'CRM System') }}
-            </a>
+        <div class="mx-auto flex max-w-lg items-center justify-end px-4 py-4">
             <button type="button" id="crm-theme-toggle" class="crm-btn-secondary size-11 p-0" aria-label="Toggle dark mode" title="Toggle theme">
                 <svg class="size-5 light:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
                 <svg class="hidden size-5 light:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -53,6 +51,12 @@
         @if (session('error'))
             <div class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error" role="alert">
                 {{ session('error') }}
+            </div>
+        @endif
+
+        @if (request()->routeIs('login', 'password.request', 'password.reset'))
+            <div class="mb-6 flex justify-center">
+                <x-logo size="lg" tagline />
             </div>
         @endif
 
