@@ -21,7 +21,9 @@ alwaysApply: false
   Data comes from JSON endpoints, never hardcoded.
 - Destructive actions need a confirm modal (NFR-USE-004). Success = toast. Empty lists show an empty state.
 
-## Design tokens (SRS section 6) - define once as CSS variables in `resources/css/app.css`
+## Design tokens (SRS section 6) - define once as CSS variables in `resources/css/tokens.css`
+- Never hard-code colours. Use tokens.css variables. Do not change the theme palette unless asked.
+- Use `<x-button>`; never style buttons inline.
 - Primary #032d60, secondary/links #0176d3, page background #f3f3f3, cards #ffffff + subtle shadow, text #181818.
 - Status: green success, red error, yellow warning, blue info. Priority: High red, Medium yellow, Low green.
 - Font: system sans-serif stack. H1 24px bold, H2 20px semibold, H3 16px semibold, body 14px, small 12px, line-height 1.5.

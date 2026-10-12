@@ -10,7 +10,7 @@
             <p class="text-sm text-muted">Saved report builder (FR-RPT-003).</p>
         </div>
         @can('create', App\Models\SavedReport::class)
-            <a href="{{ route('saved-reports.create') }}" class="crm-btn-primary">New Report</a>
+            <x-button variant="primary" href="{{ route('saved-reports.create') }}">New Report</x-button>
         @endcan
     </div>
 

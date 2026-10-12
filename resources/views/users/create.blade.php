@@ -13,8 +13,8 @@
         @include('users._form')
 
         <div class="flex flex-wrap gap-2 pt-2">
-            <button type="submit" class="crm-btn-primary">Save</button>
-            <a href="{{ route('users.index') }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="primary" type="submit">Save</x-button>
+            <x-button variant="ghost" href="{{ route('users.index') }}">Cancel</x-button>
         </div>
     </form>
 @endsection

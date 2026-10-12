@@ -9,16 +9,16 @@
             <p class="text-sm text-muted">Recently viewed leads (FR-LEAD-001).</p>
         </div>
         @can('create', App\Models\Lead::class)
-            <a href="{{ route('leads.create') }}" class="crm-btn-primary">
+            <x-button variant="primary" href="{{ route('leads.create') }}">
                 New Lead
-            </a>
+            </x-button>
         @endcan
     </div>
 
     <form method="get" action="{{ route('leads.index') }}" class="mb-4 flex flex-wrap gap-2">
         <label for="lead-search" class="sr-only">Search leads</label>
         <input id="lead-search" type="search" name="q" value="{{ request('q') }}" placeholder="Search leads…" class="crm-input min-w-[14rem] flex-1">
-        <button type="submit" class="crm-btn-secondary">Search</button>
+        <x-button variant="secondary" type="submit">Search</x-button>
     </form>
 
     @php
@@ -49,7 +49,7 @@
             <x-form-field name="action" label="Bulk action" :options="['change_owner' => 'Change Owner', 'change_status' => 'Change Status', 'delete' => 'Delete']" class="min-w-[12rem]" />
             <x-form-field name="owner_id" label="New owner" :options="$owners->mapWithKeys(fn ($u) => [$u->id => $u->name])->all()" class="min-w-[12rem]" />
             <x-form-field name="status" label="New status" :options="$statuses" class="min-w-[12rem]" />
-            <button type="submit" class="crm-btn-secondary" onclick="return confirm('Apply bulk action to selected leads?')">Apply</button>
+            <x-button variant="secondary" type="submit"   onclick="return confirm('Apply bulk action to selected leads?')">Apply</x-button>
         </div>
 
         <x-data-table

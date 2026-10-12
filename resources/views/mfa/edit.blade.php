@@ -14,16 +14,16 @@
         @if (! $user->mfa_enabled)
             <form method="post" action="{{ route('mfa.enable') }}">
                 @csrf
-                <button type="submit" class="crm-btn-primary">Enable MFA</button>
+                <x-button variant="primary" type="submit">Enable MFA</x-button>
             </form>
         @else
             <form method="post" action="{{ route('mfa.disable') }}" onsubmit="return confirm('Disable MFA?')">
                 @csrf
-                <button type="submit" class="crm-btn-secondary">Disable MFA</button>
+                <x-button variant="secondary" type="submit">Disable MFA</x-button>
             </form>
             <form method="post" action="{{ route('mfa.regenerate') }}" class="inline" onsubmit="return confirm('Regenerate backup codes? Previous codes will stop working.')">
                 @csrf
-                <button type="submit" class="crm-btn-secondary">Regenerate backup codes</button>
+                <x-button variant="secondary" type="submit">Regenerate backup codes</x-button>
             </form>
         @endif
 

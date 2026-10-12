@@ -1,0 +1,223 @@
+@layer components {
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost,
+    .btn-danger,
+    .btn-icon,
+    .crm-btn,
+    .crm-btn-primary,
+    .crm-btn-secondary,
+    .crm-btn-violet,
+    .crm-btn-danger,
+    .crm-btn-ghost,
+    .crm-btn-success {
+        --btn-fg: var(--text);
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border-radius: 8px;
+        border: 2px solid transparent;
+        padding: 0.5rem 1rem;
+        font-family: var(--font-body);
+        font-size: 0.875rem;
+        font-weight: 700;
+        line-height: 1.25;
+        text-decoration: none;
+        white-space: nowrap;
+        position: relative;
+        cursor: pointer;
+        box-shadow: none;
+        color: var(--btn-fg);
+        transition:
+            background-color 0.15s ease,
+            border-color 0.15s ease,
+            color 0.15s ease,
+            transform 0.1s ease;
+    }
+
+    .btn svg,
+    .btn-primary svg,
+    .btn-secondary svg,
+    .btn-ghost svg,
+    .btn-danger svg,
+    .btn-icon svg,
+    .crm-btn svg,
+    .crm-btn-primary svg,
+    .crm-btn-secondary svg,
+    .crm-btn-violet svg,
+    .crm-btn-danger svg,
+    .crm-btn-ghost svg,
+    .crm-btn-success svg {
+        display: block;
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+    }
+
+    .btn-primary,
+    .crm-btn-primary,
+    .crm-btn-success {
+        --btn-fg: var(--on-accent);
+        background-color: var(--accent);
+        border-color: var(--accent);
+        color: var(--btn-fg);
+    }
+
+    .btn-primary:hover,
+    .crm-btn-primary:hover,
+    .crm-btn-success:hover {
+        background-color: var(--accent-hover);
+        border-color: var(--accent-hover);
+    }
+
+    .btn-secondary,
+    .crm-btn-secondary,
+    .crm-btn-violet {
+        --btn-fg: var(--accent);
+        background-color: transparent;
+        border-color: var(--accent);
+        color: var(--btn-fg);
+    }
+
+    .btn-secondary:hover,
+    .crm-btn-secondary:hover,
+    .crm-btn-violet:hover {
+        background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+
+    .btn-ghost,
+    .crm-btn-ghost {
+        --btn-fg: var(--text-secondary);
+        background-color: transparent;
+        border-color: transparent;
+        color: var(--btn-fg);
+    }
+
+    .btn-ghost:hover,
+    .crm-btn-ghost:hover {
+        background-color: var(--surface-raised);
+        color: var(--text);
+    }
+
+    .btn-danger,
+    .crm-btn-danger {
+        --btn-fg: var(--on-danger);
+        background-color: var(--danger);
+        border-color: var(--danger);
+        color: var(--btn-fg);
+    }
+
+    .btn-danger:hover,
+    .crm-btn-danger:hover {
+        background-color: var(--danger-hover);
+        border-color: var(--danger-hover);
+    }
+
+    .btn-icon {
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        --btn-fg: var(--text);
+        background-color: transparent;
+        border-color: var(--border);
+        color: var(--btn-fg);
+    }
+
+    .btn-icon:hover {
+        background-color: var(--surface-raised);
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    .btn:active,
+    .btn-primary:active,
+    .btn-secondary:active,
+    .btn-ghost:active,
+    .btn-danger:active,
+    .btn-icon:active,
+    .crm-btn:active,
+    .crm-btn-primary:active,
+    .crm-btn-secondary:active,
+    .crm-btn-violet:active,
+    .crm-btn-danger:active,
+    .crm-btn-ghost:active,
+    .crm-btn-success:active {
+        transform: translateY(1px);
+    }
+
+    .btn:focus-visible,
+    .btn-primary:focus-visible,
+    .btn-secondary:focus-visible,
+    .btn-ghost:focus-visible,
+    .btn-danger:focus-visible,
+    .btn-icon:focus-visible,
+    .crm-btn:focus-visible,
+    .crm-btn-primary:focus-visible,
+    .crm-btn-secondary:focus-visible,
+    .crm-btn-violet:focus-visible,
+    .crm-btn-danger:focus-visible,
+    .crm-btn-ghost:focus-visible,
+    .crm-btn-success:focus-visible {
+        outline: 3px solid var(--focus-ring);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--bg);
+    }
+
+    .btn:disabled,
+    .btn[aria-disabled='true'],
+    .btn-primary:disabled,
+    .btn-secondary:disabled,
+    .btn-ghost:disabled,
+    .btn-danger:disabled,
+    .btn-icon:disabled,
+    .crm-btn:disabled,
+    .crm-btn-primary:disabled,
+    .crm-btn-secondary:disabled,
+    .crm-btn-violet:disabled,
+    .crm-btn-danger:disabled,
+    .crm-btn-ghost:disabled,
+    .crm-btn-success:disabled,
+    .crm-btn[aria-disabled='true'],
+    .crm-btn-primary[aria-disabled='true'],
+    .crm-btn-secondary[aria-disabled='true'],
+    .crm-btn-violet[aria-disabled='true'],
+    .crm-btn-danger[aria-disabled='true'],
+    .crm-btn-ghost[aria-disabled='true'],
+    .crm-btn-success[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .btn.is-loading {
+        color: transparent;
+        pointer-events: none;
+    }
+
+    .btn.is-loading::after {
+        content: '';
+        position: absolute;
+        width: 1rem;
+        height: 1rem;
+        border: 2px solid var(--btn-fg);
+        border-right-color: transparent;
+        border-radius: 999px;
+        animation: btn-spin 0.7s linear infinite;
+    }
+
+}
+
+@keyframes btn-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn.is-loading::after {
+        animation: none;
+    }
+}

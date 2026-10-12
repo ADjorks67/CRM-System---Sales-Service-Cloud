@@ -47,9 +47,9 @@
 <div class="space-y-3" data-dashboard-widgets data-max-widgets="20">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base font-semibold text-primary">Widgets <span class="text-sm font-normal text-muted">(max 20)</span></h2>
-        <button type="button" class="crm-btn-secondary" data-add-widget title="Add widget" aria-label="Add widget">
+        <x-button variant="secondary" type="button"   data-add-widget title="Add widget" aria-label="Add widget">
             Add widget
-        </button>
+        </x-button>
     </div>
 
     <div class="space-y-3" data-widget-list>

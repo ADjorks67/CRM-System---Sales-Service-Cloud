@@ -14,11 +14,11 @@
             <p class="text-sm text-muted">{{ $result['rows']->count() }} row(s)</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('saved-reports.export', $savedReport) }}" class="crm-btn-secondary">Download CSV</a>
-            <a href="{{ route('saved-reports.print', $savedReport) }}" target="_blank" rel="noopener" class="crm-btn-secondary">Print / PDF</a>
-            <a href="{{ route('subscriptions.create', $savedReport) }}" class="crm-btn-secondary">Subscribe</a>
+            <x-button variant="secondary" href="{{ route('saved-reports.export', $savedReport) }}">Download CSV</x-button>
+            <x-button variant="secondary" href="{{ route('saved-reports.print', $savedReport) }}" target="_blank" rel="noopener">Print / PDF</x-button>
+            <x-button variant="secondary" href="{{ route('subscriptions.create', $savedReport) }}">Subscribe</x-button>
             @can('update', $savedReport)
-                <a href="{{ route('saved-reports.edit', $savedReport) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('saved-reports.edit', $savedReport) }}">Edit</x-button>
             @endcan
         </div>
     </div>

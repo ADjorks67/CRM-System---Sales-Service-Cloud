@@ -8,14 +8,14 @@
             <h1>Search</h1>
             <p class="text-sm text-muted">Global search across Leads, Accounts, Contacts, Opportunities, and Cases (FR-SRCH-001).</p>
         </div>
-        <a href="{{ route('search.advanced.create') }}" class="crm-btn-secondary">Advanced search</a>
+        <x-button variant="secondary" href="{{ route('search.advanced.create') }}">Advanced search</x-button>
     </div>
 
     <form method="get" action="{{ route('search.index') }}" class="mb-6 flex flex-wrap gap-2 crm-card p-4 sm:p-5">
         <label for="search-q" class="sr-only">Search query</label>
         <input id="search-q" type="search" name="q" value="{{ $q }}" minlength="2" required placeholder="Search…" class="min-h-11 min-w-[14rem] flex-1 rounded border border-border bg-page px-3 py-2 text-sm">
         <x-form-field name="type" label="Object" :value="$type ?? ''" :options="['' => 'All objects'] + $objectLabels" class="min-w-[12rem]" />
-        <button type="submit" class="crm-btn-primary">Search</button>
+        <x-button variant="primary" type="submit">Search</x-button>
     </form>
 
     @if ($recentQueries->isNotEmpty())

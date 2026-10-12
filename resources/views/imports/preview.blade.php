@@ -42,10 +42,10 @@
         </div>
 
         <div class="flex flex-wrap gap-2">
-            <button type="submit" class="crm-btn-primary">
+            <x-button variant="primary" type="submit">
                 Run import
-            </button>
-            <a href="{{ route('imports.index') }}" class="crm-btn-secondary">Cancel</a>
+            </x-button>
+            <x-button variant="ghost" href="{{ route('imports.index') }}">Cancel</x-button>
         </div>
     </form>
 @endsection

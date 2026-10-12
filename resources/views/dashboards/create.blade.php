@@ -15,6 +15,6 @@
     <form method="post" action="{{ route('dashboards.store') }}" class="grid max-w-3xl gap-4">
         @csrf
         @include('dashboards._form', ['dashboard' => null])
-        <button type="submit" class="crm-btn-primary">Create</button>
+        <x-button variant="primary" type="submit">Create</x-button>
     </form>
 @endsection

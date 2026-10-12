@@ -2,12 +2,12 @@
     'title' => null,
 ])
 
-<header class="sticky top-0 z-20 border-b border-border bg-[#0b0c0c]/90 backdrop-blur-xl">
+<header class="sticky top-0 z-20 border-b border-border bg-sidebar/90 backdrop-blur-xl">
     <div class="flex flex-wrap items-center gap-3 px-4 py-3 lg:px-8">
         <button
             type="button"
             id="crm-sidebar-toggle"
-            class="crm-sidebar-toggle"
+            class="btn btn-icon crm-sidebar-toggle"
             aria-controls="crm-sidebar"
             aria-expanded="true"
             aria-label="Hide navigation"
@@ -55,7 +55,7 @@
         </div>
 
         <div class="relative order-last w-full max-w-md sm:order-none sm:ml-auto sm:w-72 lg:w-80">
-            <form action="{{ route('search.index') }}" method="get" role="search" class="flex" aria-label="Global search" id="global-search-form">
+            <form action="{{ route('search.index') }}" method="get" role="search" class="relative flex" aria-label="Global search" id="global-search-form">
                 <label for="global-search" class="sr-only">Search</label>
                 <input
                     id="global-search"
@@ -64,10 +64,11 @@
                     value="{{ request('q') }}"
                     placeholder="Search CRM…"
                     minlength="2"
-                    class="crm-input"
+                    class="crm-input crm-search"
                     autocomplete="off"
                     data-suggest-url="{{ route('search.suggest') }}"
                 >
+                <span class="crm-search-hint" aria-hidden="true">/</span>
             </form>
             <div id="global-search-suggest" class="absolute left-0 right-0 z-40 mt-1 hidden max-h-80 overflow-auto rounded-lg border border-border bg-card text-sm text-text shadow-lg" role="listbox"></div>
         </div>
@@ -75,13 +76,13 @@
         @auth
             <div class="hidden items-center gap-1.5 xl:flex">
                 @can('create', App\Models\Lead::class)
-                    <a href="{{ route('leads.create') }}" class="crm-btn-secondary !min-h-8 !px-2.5 !text-xs">+ Lead</a>
+                    <x-button variant="secondary" :href="route('leads.create')">+ Lead</x-button>
                 @endcan
                 @can('create', App\Models\Opportunity::class)
-                    <a href="{{ route('opportunities.create') }}" class="crm-btn-secondary !min-h-8 !px-2.5 !text-xs">+ Deal</a>
+                    <x-button variant="secondary" :href="route('opportunities.create')">+ Deal</x-button>
                 @endcan
                 @can('create', App\Models\CrmCase::class)
-                    <a href="{{ route('cases.create') }}" class="crm-btn-secondary !min-h-8 !px-2.5 !text-xs">+ Case</a>
+                    <x-button variant="secondary" :href="route('cases.create')">+ Case</x-button>
                 @endcan
             </div>
 
@@ -89,7 +90,7 @@
                 <button
                     type="button"
                     id="crm-theme-toggle"
-                    class="crm-btn-secondary size-11 p-0"
+                    class="btn btn-icon"
                     aria-label="Toggle dark mode"
                     title="Toggle theme"
                 >
@@ -98,7 +99,7 @@
                 </button>
 
                 <details class="relative">
-                    <summary class="crm-btn-secondary list-none cursor-pointer gap-2 pr-3 [&::-webkit-details-marker]:hidden">
+                    <summary class="btn btn-secondary list-none cursor-pointer gap-2 pr-3 [&::-webkit-details-marker]:hidden">
                         <span class="flex size-8 items-center justify-center rounded-full bg-secondary/20 text-xs font-bold text-secondary">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </span>

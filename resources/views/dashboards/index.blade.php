@@ -9,7 +9,7 @@
             <p class="text-sm text-muted">FR-DASH-001 — folders and dashboard cards.</p>
         </div>
         @can('create', App\Models\Dashboard::class)
-            <a href="{{ route('dashboards.create') }}" class="crm-btn-primary">New Dashboard</a>
+            <x-button variant="primary" href="{{ route('dashboards.create') }}">New Dashboard</x-button>
         @endcan
     </div>
 

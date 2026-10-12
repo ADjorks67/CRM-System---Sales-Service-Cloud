@@ -8,7 +8,7 @@
             <h1>Import Data</h1>
             <p class="text-sm text-muted">CSV import with field mapping for Leads, Accounts, Contacts, and Opportunities.</p>
         </div>
-        <a href="{{ route('exports.index') }}" class="crm-btn-secondary">Export CSV</a>
+        <x-button variant="secondary" href="{{ route('exports.index') }}">Export CSV</x-button>
     </div>
 
     @if (session('import_error_count'))
@@ -32,8 +32,8 @@
             <input type="checkbox" name="update_or_insert" value="1" class="size-4 rounded border-border" @checked(old('update_or_insert', true))>
             Update existing records when a match is found
         </label>
-        <button type="submit" class="crm-btn-primary">
+        <x-button variant="primary" type="submit">
             Continue to mapping
-        </button>
+        </x-button>
     </form>
 @endsection

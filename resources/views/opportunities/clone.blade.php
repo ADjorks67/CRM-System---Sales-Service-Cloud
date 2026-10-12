@@ -20,8 +20,8 @@
         </label>
 
         <div class="flex flex-wrap gap-2 pt-2">
-            <button type="submit" class="crm-btn-primary">Clone</button>
-            <a href="{{ route('opportunities.show', $opportunity) }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="primary" type="submit">Clone</x-button>
+            <x-button variant="ghost" href="{{ route('opportunities.show', $opportunity) }}">Cancel</x-button>
         </div>
     </form>
 @endsection

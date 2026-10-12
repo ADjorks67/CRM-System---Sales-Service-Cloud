@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <title>{{ $savedReport->name }} — Print</title>
     <style>
-        body { font-family: system-ui, sans-serif; margin: 1.5rem; color: #111; }
+        body { font-family: system-ui, sans-serif; margin: 1.5rem; color: CanvasText; background: Canvas; }
         h1 { font-size: 1.25rem; margin-bottom: 0.25rem; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 1rem; }
-        th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
-        th { background: #f5f5f5; }
+        th, td { border: 1px solid GrayText; padding: 6px 8px; text-align: left; }
+        th { background: Canvas; }
         @media print { .no-print { display: none; } }
     </style>
 </head>

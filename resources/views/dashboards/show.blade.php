@@ -16,18 +16,18 @@
             @endif
         </div>
         <div class="flex flex-wrap gap-2">
-            <button
+            <x-button
                 type="button"
                 id="dashboard-refresh-btn"
-                class="crm-btn-secondary"
+                variant="secondary"
                 title="Refresh widgets"
                 aria-label="Refresh dashboard widgets"
                 data-refresh-url="{{ route('dashboards.refresh', $dashboard) }}"
                 data-refresh-interval="{{ $dashboard->refresh_interval_minutes ?? '' }}"
-            >Refresh</button>
-            <button type="button" class="crm-btn-secondary" onclick="window.print()" title="Print dashboard" aria-label="Print dashboard">Print</button>
+            >Refresh</x-button>
+            <x-button variant="secondary" type="button"   onclick="window.print()" title="Print dashboard" aria-label="Print dashboard">Print</x-button>
             @can('update', $dashboard)
-                <a href="{{ route('dashboards.edit', $dashboard) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('dashboards.edit', $dashboard) }}">Edit</x-button>
             @endcan
         </div>
     </div>
@@ -38,7 +38,7 @@
         <x-form-field name="date_from" label="From" type="date" :value="$filters['date_from']" />
         <x-form-field name="date_to" label="To" type="date" :value="$filters['date_to']" />
         <x-form-field name="owner_id" label="Owner" :value="$filters['owner_id']" :options="['' => 'All owners'] + $owners->mapWithKeys(fn ($u) => [$u->id => $u->name])->all()" />
-        <button type="submit" class="crm-btn-secondary">Apply filters</button>
+        <x-button variant="secondary" type="submit">Apply filters</x-button>
     </form>
 
     <div id="dashboard-grid" class="grid gap-4" style="grid-template-columns: repeat(12, minmax(0, 1fr));">

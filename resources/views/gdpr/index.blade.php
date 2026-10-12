@@ -35,9 +35,9 @@
                     <label for="export_subject_id" class="block text-sm font-medium">Subject ID</label>
                     <input id="export_subject_id" type="number" name="subject_id" min="1" required value="{{ old('subject_id') }}" class="mt-1 w-full rounded border border-border px-3 py-2 text-sm">
                 </div>
-                <button type="submit" class="crm-btn-primary">
+                <x-button variant="primary" type="submit">
                     Download JSON
-                </button>
+                </x-button>
             </form>
         </section>
 
@@ -58,9 +58,9 @@
                     <label for="erase_subject_id" class="block text-sm font-medium">Subject ID</label>
                     <input id="erase_subject_id" type="number" name="subject_id" min="1" required class="mt-1 w-full rounded border border-border px-3 py-2 text-sm">
                 </div>
-                <button type="submit" class="crm-btn-danger">
+                <x-button variant="danger" type="submit">
                     Anonymize subject
-                </button>
+                </x-button>
             </form>
         </section>
     </div>

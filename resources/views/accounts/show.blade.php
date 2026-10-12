@@ -16,13 +16,13 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('update', $account)
-                <a href="{{ route('accounts.edit', $account) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('accounts.edit', $account) }}">Edit</x-button>
             @endcan
             @can('delete', $account)
                 <form method="post" action="{{ route('accounts.destroy', $account) }}" onsubmit="return confirm('Delete this account?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
         </div>
@@ -40,7 +40,7 @@
                 <input type="checkbox" name="transfer_open_activities" value="1" class="size-4 rounded border-border">
                 Transfer open activities (stub)
             </label>
-            <button type="submit" class="crm-btn-secondary">Change Owner</button>
+            <x-button variant="secondary" type="submit">Change Owner</x-button>
         </form>
     @endcan
 

@@ -34,6 +34,8 @@
 
 Primary tabs: Home, Leads, Accounts, Contacts, Opportunities, Cases, Tasks, Calendar, Reports, Dashboards.
 
+The system supports a dark theme (default chrome, gold accent) and a light theme (SRS navy/blue palette). Colours live only in `resources/css/tokens.css`. The sun/moon control switches themes and stores the choice in `localStorage` under `crm-theme`. When nothing is stored, the theme follows the operating system (`prefers-color-scheme`).
+
 ## Pagination (NFR-SCAL-002)
 
 Default **25** rows; hard maximum **200**.

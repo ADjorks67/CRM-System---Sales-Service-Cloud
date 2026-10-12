@@ -28,46 +28,56 @@ Chart.register(
     Title,
 );
 
-export const crmChartColors = {
-    primary: '#E6C85C',
-    secondary: '#F1D979',
-    success: '#10B981',
-    warning: '#D9A441',
-    error: '#D94A4A',
-    info: '#BBCBE4',
-    violet: '#122235',
-    violetBright: '#BBCBE4',
-    muted: '#92908C',
-    text: '#F5F3EE',
-    series: ['#E6C85C', '#122235', '#705342', '#BBCBE4', '#10B981', '#D9A441', '#D94A4A'],
-};
+function token(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
 
-const defaultOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-        legend: {
-            labels: {
-                color: '#F5F3EE',
-                font: { family: 'Inter, ui-sans-serif, system-ui, sans-serif', size: 12 },
+export function crmChartColors() {
+    return {
+        primary: token('--accent'),
+        secondary: token('--text-secondary'),
+        success: token('--success'),
+        warning: token('--warning'),
+        error: token('--danger'),
+        info: token('--info'),
+        violet: token('--info'),
+        violetBright: token('--text-secondary'),
+        muted: token('--text-muted'),
+        text: token('--text'),
+        series: [1, 2, 3, 4, 5, 6, 7].map((index) => token(`--chart-${index}`)),
+    };
+}
+
+function defaultOptions() {
+    const colors = crmChartColors();
+
+    return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                labels: {
+                    color: colors.text,
+                    font: { family: 'Inter, ui-sans-serif, system-ui, sans-serif', size: 12 },
+                },
+            },
+            title: {
+                color: colors.text,
+                font: { family: 'Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif', size: 14, weight: '600' },
             },
         },
-        title: {
-            color: '#F5F3EE',
-            font: { family: 'Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif', size: 14, weight: '600' },
+        scales: {
+            x: {
+                ticks: { color: colors.muted },
+                grid: { color: token('--border') },
+            },
+            y: {
+                ticks: { color: colors.muted },
+                grid: { color: token('--border') },
+            },
         },
-    },
-    scales: {
-        x: {
-            ticks: { color: '#92908C' },
-            grid: { color: 'rgba(48, 49, 49, 0.9)' },
-        },
-        y: {
-            ticks: { color: '#92908C' },
-            grid: { color: 'rgba(48, 49, 49, 0.9)' },
-        },
-    },
-};
+    };
+}
 
 /**
  * @param {HTMLCanvasElement|string} canvasOrSelector
@@ -87,10 +97,10 @@ export function createCrmChart(canvasOrSelector, config) {
     return new Chart(canvas, {
         ...config,
         options: {
-            ...defaultOptions,
+            ...defaultOptions(),
             ...(config.options || {}),
             plugins: {
-                ...defaultOptions.plugins,
+                ...defaultOptions().plugins,
                 ...(config.options?.plugins || {}),
             },
         },
@@ -110,7 +120,7 @@ export function createDonutChart(canvas, config) {
                 {
                     label: config.label || 'Series',
                     data: config.values || [],
-                    backgroundColor: crmChartColors.series,
+                    backgroundColor: crmChartColors().series,
                     borderWidth: 0,
                 },
             ],
@@ -137,7 +147,7 @@ export function createFunnelChart(canvas, config) {
                 {
                     label: config.label || 'Pipeline',
                     data: config.values || [],
-                    backgroundColor: crmChartColors.series,
+                    backgroundColor: crmChartColors().series,
                     borderWidth: 0,
                 },
             ],

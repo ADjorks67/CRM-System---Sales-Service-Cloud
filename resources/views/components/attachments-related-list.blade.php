@@ -44,7 +44,7 @@
                 <span class="mb-1 block font-medium">Upload file (max 25MB)</span>
                 <input type="file" name="file" required class="min-h-11 w-full rounded border border-border bg-page px-3 py-2 text-sm">
             </label>
-            <button type="submit" class="crm-btn-primary">Upload</button>
+            <x-button variant="primary" type="submit">Upload</x-button>
         </form>
         @error('file')
             <p class="mt-1 text-sm text-error">{{ $message }}</p>

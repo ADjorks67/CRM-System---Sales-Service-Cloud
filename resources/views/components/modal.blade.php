@@ -15,13 +15,13 @@
         <div class="mb-6 text-sm text-muted">
             {{ $slot }}
         </div>
-        <div class="flex flex-wrap justify-end gap-2">
-            <button type="submit" value="cancel" class="crm-btn-secondary">
+        <div class="flex flex-wrap justify-end gap-4">
+            <x-button type="submit" value="cancel" variant="ghost">
                 {{ $cancelLabel }}
-            </button>
-            <button type="submit" value="confirm" class="crm-btn-danger">
+            </x-button>
+            <x-button type="submit" value="confirm" variant="danger">
                 {{ $confirmLabel }}
-            </button>
+            </x-button>
         </div>
     </form>
 </dialog>

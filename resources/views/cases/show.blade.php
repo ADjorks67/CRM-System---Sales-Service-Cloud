@@ -30,19 +30,19 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('update', $crmCase)
-                <a href="{{ route('cases.edit', $crmCase) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('cases.edit', $crmCase) }}">Edit</x-button>
             @endcan
             @can('delete', $crmCase)
                 <form method="post" action="{{ route('cases.destroy', $crmCase) }}" onsubmit="return confirm('Delete this case?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
             @can('reopen', $crmCase)
                 <form method="post" action="{{ route('cases.reopen', $crmCase) }}" onsubmit="return confirm('Reopen this case?');">
                     @csrf
-                    <button type="submit" class="crm-btn-secondary">Reopen</button>
+                    <x-button variant="secondary" type="submit">Reopen</x-button>
                 </form>
             @endcan
         </div>
@@ -61,7 +61,7 @@
                     <input type="checkbox" name="transfer_open_activities" value="1" class="size-4 rounded border-border">
                     Transfer open activities (stub)
                 </label>
-                <button type="submit" class="crm-btn-secondary">Change Owner</button>
+                <x-button variant="secondary" type="submit">Change Owner</x-button>
             </form>
         @endcan
 
@@ -69,7 +69,7 @@
             <form method="post" action="{{ route('cases.change-status', $crmCase) }}" class="flex flex-wrap items-end gap-2 crm-card p-4 sm:p-5">
                 @csrf
                 <x-form-field name="status" label="Change Status" :value="$crmCase->status" :options="$statuses" class="min-w-[14rem]" required />
-                <button type="submit" class="crm-btn-secondary">Update Status</button>
+                <x-button variant="secondary" type="submit">Update Status</x-button>
             </form>
         @endcan
     </div>

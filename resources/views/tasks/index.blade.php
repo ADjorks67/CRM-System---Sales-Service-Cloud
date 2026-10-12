@@ -9,9 +9,9 @@
             <p class="text-sm text-muted">Open activities (FR-TASK-001).</p>
         </div>
         @can('create', App\Models\Task::class)
-            <a href="{{ route('tasks.create') }}" class="crm-btn-primary">
+            <x-button variant="primary" href="{{ route('tasks.create') }}">
                 New Task
-            </a>
+            </x-button>
         @endcan
     </div>
 
@@ -20,8 +20,8 @@
             <a
                 href="{{ route('tasks.index', ['view' => $key]) }}"
                 @class([
-                    'crm-btn-primary' => $view === $key,
-                    'crm-btn-secondary' => $view !== $key,
+                    'btn btn-primary' => $view === $key,
+                    'btn btn-secondary' => $view !== $key,
                 ])
             >{{ $label }}</a>
         @endforeach
@@ -31,7 +31,7 @@
         <input type="hidden" name="view" value="{{ $view }}">
         <label for="task-search" class="sr-only">Search tasks</label>
         <input id="task-search" type="search" name="q" value="{{ request('q') }}" placeholder="Search tasks…" class="crm-input min-w-[14rem] flex-1">
-        <button type="submit" class="crm-btn-secondary">Search</button>
+        <x-button variant="secondary" type="submit">Search</x-button>
     </form>
 
     @php
@@ -59,7 +59,7 @@
         <div class="mb-3 flex flex-wrap items-end gap-2">
             <x-form-field name="action" label="Bulk action" :options="['change_owner' => 'Change Owner', 'delete' => 'Delete']" class="min-w-[12rem]" />
             <x-form-field name="owner_id" label="New owner" :options="$owners->mapWithKeys(fn ($u) => [$u->id => $u->name])->all()" class="min-w-[12rem]" />
-            <button type="submit" class="crm-btn-secondary" onclick="return confirm('Apply bulk action to selected tasks?')">Apply</button>
+            <x-button variant="secondary" type="submit"   onclick="return confirm('Apply bulk action to selected tasks?')">Apply</x-button>
         </div>
 
         <x-data-table

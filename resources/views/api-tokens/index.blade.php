@@ -25,7 +25,7 @@
             <span class="mb-1 block font-medium">Expires (optional)</span>
             <input type="datetime-local" name="expires_at" class="min-h-11 rounded border border-border bg-page px-3 py-2 text-sm">
         </label>
-        <button type="submit" class="crm-btn-primary">Create token</button>
+        <x-button variant="primary" type="submit">Create token</x-button>
     </form>
 
     <div class="overflow-x-auto rounded bg-card shadow-[var(--shadow-card)]">

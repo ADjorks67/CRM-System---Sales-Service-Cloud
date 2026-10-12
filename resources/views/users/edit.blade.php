@@ -19,8 +19,8 @@
         </label>
 
         <div class="flex flex-wrap gap-2 pt-2">
-            <button type="submit" class="crm-btn-primary">Save</button>
-            <a href="{{ route('users.index') }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="primary" type="submit">Save</x-button>
+            <x-button variant="ghost" href="{{ route('users.index') }}">Cancel</x-button>
         </div>
     </form>
 
@@ -28,14 +28,14 @@
         <form method="post" action="{{ route('users.destroy', $user) }}" class="mt-6 max-w-2xl" onsubmit="return confirm('Delete this user?')">
             @csrf
             @method('DELETE')
-            <button type="submit" class="crm-btn-danger">Delete user</button>
+            <x-button variant="danger" type="submit">Delete user</x-button>
         </form>
     @endcan
 
     @if ($user->mfa_enabled)
         <form method="post" action="{{ route('users.mfa.disable', $user) }}" class="mt-4 max-w-2xl" onsubmit="return confirm('Disable MFA for this user?')">
             @csrf
-            <button type="submit" class="crm-btn-secondary">Disable MFA (admin)</button>
+            <x-button variant="secondary" type="submit">Disable MFA (admin)</x-button>
         </form>
     @endif
 @endsection

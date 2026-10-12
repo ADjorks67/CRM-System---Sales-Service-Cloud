@@ -13,8 +13,8 @@
         @method('PUT')
         @include('events._form')
         <div class="flex flex-wrap gap-2">
-            <button type="submit" class="crm-btn-primary">Save</button>
-            <a href="{{ route('events.show', $event) }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="primary" type="submit">Save</x-button>
+            <x-button variant="ghost" href="{{ route('events.show', $event) }}">Cancel</x-button>
         </div>
     </form>
 @endsection

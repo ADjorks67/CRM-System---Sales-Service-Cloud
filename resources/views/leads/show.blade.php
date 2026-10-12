@@ -16,19 +16,19 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('update', $lead)
-                <a href="{{ route('leads.edit', $lead) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('leads.edit', $lead) }}">Edit</x-button>
             @endcan
             @can('delete', $lead)
                 <form method="post" action="{{ route('leads.destroy', $lead) }}" onsubmit="return confirm('Delete this lead?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
             @can('convert', $lead)
-                <a href="{{ route('leads.convert', $lead) }}" class="crm-btn-violet">Convert</a>
+                <x-button variant="secondary" href="{{ route('leads.convert', $lead) }}">Convert</x-button>
             @elseif ($lead->isReadOnlyConverted())
-                <span class="crm-btn-secondary text-muted">Converted</span>
+                <span class="crm-badge">Converted</span>
             @endcan
         </div>
     </div>
@@ -46,7 +46,7 @@
                     <input type="checkbox" name="transfer_open_activities" value="1" class="size-4 rounded border-border">
                     Transfer open activities (stub)
                 </label>
-                <button type="submit" class="crm-btn-secondary">Change Owner</button>
+                <x-button variant="secondary" type="submit">Change Owner</x-button>
             </form>
         @endcan
 
@@ -54,7 +54,7 @@
             <form method="post" action="{{ route('leads.change-status', $lead) }}" class="flex flex-wrap items-end gap-2 crm-card p-4 sm:p-5">
                 @csrf
                 <x-form-field name="status" label="Change Status" :value="$lead->status?->value" :options="$statuses" class="min-w-[14rem]" required />
-                <button type="submit" class="crm-btn-secondary">Update Status</button>
+                <x-button variant="secondary" type="submit">Update Status</x-button>
             </form>
         @endcan
     </div>

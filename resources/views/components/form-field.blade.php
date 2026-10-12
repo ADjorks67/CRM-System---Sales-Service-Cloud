@@ -7,6 +7,7 @@
     'help' => null,
     'options' => null,
     'autocomplete' => null,
+    'autoSubmit' => false,
 ])
 
 @php
@@ -27,6 +28,7 @@
             id="{{ $id }}"
             name="{{ $name }}"
             @if ($required) required @endif
+            @if ($autoSubmit) data-auto-submit @endif
             @class([
                 'crm-input',
                 'border-error' => $hasError,
@@ -71,6 +73,7 @@
             name="{{ $name }}"
             value="{{ $type === 'password' ? '' : old($name, $value) }}"
             @if ($required) required @endif
+            @if ($autoSubmit) data-auto-submit @endif
             @if ($autocomplete) autocomplete="{{ $autocomplete }}" @endif
             @class([
                 'crm-input',

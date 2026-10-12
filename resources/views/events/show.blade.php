@@ -19,13 +19,13 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('update', $event)
-                <a href="{{ route('events.edit', $event) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('events.edit', $event) }}">Edit</x-button>
             @endcan
             @can('delete', $event)
                 <form method="post" action="{{ route('events.destroy', $event) }}" onsubmit="return confirm('Delete this event?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
         </div>

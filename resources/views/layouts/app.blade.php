@@ -13,14 +13,13 @@
     <script>
         (() => {
             try {
-                const theme = localStorage.getItem('crm-theme-v2') || 'dark';
-                if (theme === 'light') {
-                    document.documentElement.classList.add('light');
-                } else {
-                    document.documentElement.classList.remove('light');
-                    localStorage.setItem('crm-theme-v2', 'dark');
-                }
-                localStorage.removeItem('crm-theme');
+                const stored = localStorage.getItem('crm-theme') || localStorage.getItem('crm-theme-v2');
+                const theme = stored === 'light' || stored === 'dark'
+                    ? stored
+                    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem('crm-theme', theme);
+                localStorage.removeItem('crm-theme-v2');
 
                 if (localStorage.getItem('crm-sidebar-collapsed') === '1') {
                     document.documentElement.classList.add('sidebar-collapsed');

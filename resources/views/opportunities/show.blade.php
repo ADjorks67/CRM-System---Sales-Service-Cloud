@@ -21,22 +21,22 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('update', $opportunity)
-                <a href="{{ route('opportunities.edit', $opportunity) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('opportunities.edit', $opportunity) }}">Edit</x-button>
             @endcan
             @can('clone', $opportunity)
-                <a href="{{ route('opportunities.clone', $opportunity) }}" class="crm-btn-secondary">Clone</a>
+                <x-button variant="secondary" href="{{ route('opportunities.clone', $opportunity) }}">Clone</x-button>
             @endcan
             @can('archive', $opportunity)
                 <form method="post" action="{{ route('opportunities.archive', $opportunity) }}" onsubmit="return confirm('Archive this opportunity? It will be hidden from the default list.');">
                     @csrf
-                    <button type="submit" class="crm-btn-secondary">Archive</button>
+                    <x-button variant="secondary" type="submit">Archive</x-button>
                 </form>
             @endcan
             @can('delete', $opportunity)
                 <form method="post" action="{{ route('opportunities.destroy', $opportunity) }}" onsubmit="return confirm('Archive this opportunity?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
         </div>
@@ -80,7 +80,7 @@
                 <input type="checkbox" name="transfer_open_activities" value="1" class="size-4 rounded border-border">
                 Transfer open activities (stub)
             </label>
-            <button type="submit" class="crm-btn-secondary">Change Owner</button>
+            <x-button variant="secondary" type="submit">Change Owner</x-button>
         </form>
     @endcan
 

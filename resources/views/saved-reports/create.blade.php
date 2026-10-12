@@ -15,6 +15,6 @@
     <form method="post" action="{{ route('saved-reports.store') }}" class="grid max-w-3xl gap-4">
         @csrf
         @include('saved-reports._form', ['savedReport' => null])
-        <button type="submit" class="crm-btn-primary">Save &amp; Preview</button>
+        <x-button variant="primary" type="submit">Save &amp; Preview</x-button>
     </form>
 @endsection

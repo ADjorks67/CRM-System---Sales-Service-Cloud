@@ -14,8 +14,8 @@
         @include('tasks._form')
 
         <div class="flex flex-wrap gap-2 pt-2">
-            <button type="submit" name="save_action" value="save" class="crm-btn-primary">Save</button>
-            <a href="{{ route('tasks.show', $task) }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="primary" type="submit" name="save_action" value="save">Save</x-button>
+            <x-button variant="ghost" href="{{ route('tasks.show', $task) }}">Cancel</x-button>
         </div>
     </form>
 @endsection

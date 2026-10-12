@@ -8,7 +8,7 @@
             <h1 class="font-headline">Calendar</h1>
             <p class="text-sm text-muted">Day, week, month, and table views. Drag events to reschedule (FR-CAL-001..004).</p>
         </div>
-        <a href="{{ route('events.create') }}" class="crm-btn-primary">New Event</a>
+        <x-button variant="primary" href="{{ route('events.create') }}">New Event</x-button>
     </div>
 
     <form method="get" action="{{ route('calendar.index') }}" class="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-3">

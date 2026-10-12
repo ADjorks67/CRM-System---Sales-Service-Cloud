@@ -20,7 +20,7 @@
                 <input type="hidden" name="sort" value="{{ $sort }}">
                 <input type="hidden" name="direction" value="{{ $direction }}">
             @endif
-            <button type="submit" class="crm-btn-secondary">Refresh</button>
+            <x-button variant="secondary" type="submit">Refresh</x-button>
         </form>
     </div>
 

@@ -39,7 +39,7 @@
     aria-label="Application"
     tabindex="-1"
 >
-    <div class="relata-brand-bar flex h-16 items-center border-b border-white/10 px-4">
+    <div class="flex h-16 items-center border-b border-border px-4">
         <a href="{{ route('home') }}" class="relata-header-link" aria-label="Relata, home">
             <x-logo size="sm" theme="dark" />
         </a>
@@ -47,7 +47,7 @@
 
     <nav class="flex-1 overflow-y-auto px-2 py-4" aria-label="Primary">
         @php $homeActive = $isActive($homeItem['match']); @endphp
-        <p class="mb-1 px-3 text-[0.65rem] font-semibold uppercase tracking-wider text-muted">Core</p>
+        <p class="crm-nav-label mb-1 px-3">Core</p>
         <ul class="mb-4 space-y-0.5">
             <li>
                 <a
@@ -61,7 +61,7 @@
             </li>
         </ul>
         @foreach ($navGroups as $group => $items)
-            <p class="mb-1 mt-3 px-3 text-[0.65rem] font-semibold uppercase tracking-wider text-muted">{{ $group }}</p>
+            <p class="crm-nav-label mb-1 mt-3 px-3">{{ $group }}</p>
             <ul class="space-y-0.5">
                 @foreach ($items as $item)
                     @php $active = $isActive($item['match']); @endphp
@@ -80,7 +80,7 @@
         @endforeach
     </nav>
 
-    <div class="border-t border-border p-3 text-[0.65rem] uppercase tracking-wider text-muted">
+    <div class="crm-nav-label border-t border-border p-3">
         Enterprise CRM
     </div>
 </aside>

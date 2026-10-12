@@ -49,7 +49,7 @@ p {
 
 .site-header {
     background: var(--navy);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
 }
 
 .site-header .wrap {
@@ -64,7 +64,7 @@ p {
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    color: #f5f3ee;
+    color: var(--welcome-cream);
     font-weight: 800;
     font-size: 1.25rem;
     letter-spacing: -0.025em;
@@ -96,23 +96,23 @@ p {
 }
 
 .btn-light {
-    background: #fffdf7;
+    background: var(--welcome-paper);
     color: var(--navy);
 }
 
 .btn-outline {
     background: transparent;
-    border-color: #f5f3ee;
-    color: #f5f3ee;
+    border-color: var(--welcome-cream);
+    color: var(--welcome-cream);
 }
 
 @media (hover: hover) {
     .btn-primary:hover {
-        background: #b99a3e;
+        background: var(--welcome-gold-deep);
     }
 
     .btn-light:hover {
-        background: #e5e2da;
+        background: var(--welcome-line);
     }
 
     .btn-outline:hover {
@@ -129,7 +129,7 @@ p {
     position: relative;
     overflow: hidden;
     background: var(--navy);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
     background-image: radial-gradient(rgba(245, 243, 238, 0.08) 1px, transparent 1px);
     background-size: 18px 18px;
 }
@@ -162,12 +162,12 @@ p {
 
 .hero h1 {
     font-size: clamp(2rem, 5vw, 3.25rem);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
 }
 
 .lead,
 .helper {
-    color: #d8edff;
+    color: var(--welcome-sky);
 }
 
 .lead {
@@ -246,7 +246,7 @@ p {
     margin-bottom: 0.75rem;
     border-radius: 50%;
     background: var(--navy);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
 }
 
 .features {
@@ -312,7 +312,7 @@ p {
 .stage {
     min-width: 7.5rem;
     padding: 0.7rem 1.1rem 0.7rem 1.3rem;
-    background: #e5e5e5;
+    background: var(--welcome-track);
     color: var(--muted);
     clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%);
     font-size: 0.78rem;
@@ -326,12 +326,12 @@ p {
 
 .stage.is-current {
     background: var(--info);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
 }
 
 .stage.is-won {
     background: var(--success);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
 }
 
 .probs {
@@ -350,7 +350,7 @@ p {
 
 .closing {
     background: var(--navy);
-    color: #f5f3ee;
+    color: var(--welcome-cream);
     text-align: center;
 }
 
@@ -423,8 +423,8 @@ p {
 }
 
 .bar:nth-child(2) { width: 78%; background: var(--sky); }
-.bar:nth-child(3) { width: 58%; background: #d4cfc4; }
-.bar:nth-child(4) { width: 40%; background: #b99a3e; }
+.bar:nth-child(3) { width: 58%; background: var(--welcome-bar); }
+.bar:nth-child(4) { width: 40%; background: var(--welcome-gold-deep); }
 
 .funnel p,
 .case-row {

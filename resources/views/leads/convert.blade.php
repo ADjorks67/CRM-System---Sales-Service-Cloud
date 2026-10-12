@@ -59,8 +59,8 @@
         <p class="text-sm text-muted">Open events related to this lead will transfer to the new Account/Opportunity. Tasks transfer when Dev A ships FR-TASK-*.</p>
 
         <div class="flex flex-wrap gap-2">
-            <button type="submit" class="crm-btn-violet">Convert</button>
-            <a href="{{ route('leads.show', $lead) }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="secondary" type="submit">Convert</x-button>
+            <x-button variant="ghost" href="{{ route('leads.show', $lead) }}">Cancel</x-button>
         </div>
     </form>
 @endsection

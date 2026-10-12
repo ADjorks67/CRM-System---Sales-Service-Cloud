@@ -19,9 +19,9 @@
         </label>
 
         <div class="flex flex-wrap items-center gap-3 pt-2">
-            <button type="submit" class="crm-btn-primary">
+            <x-button variant="primary" type="submit">
                 Sign in
-            </button>
+            </x-button>
             <a href="{{ route('password.request') }}" class="text-sm">Forgot password?</a>
         </div>
     </form>

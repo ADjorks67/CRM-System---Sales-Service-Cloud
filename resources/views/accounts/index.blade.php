@@ -9,16 +9,16 @@
             <p class="text-sm text-muted">Recently viewed accounts (FR-ACCT-001).</p>
         </div>
         @can('create', App\Models\Account::class)
-            <a href="{{ route('accounts.create') }}" class="crm-btn-primary">
+            <x-button variant="primary" href="{{ route('accounts.create') }}">
                 New Account
-            </a>
+            </x-button>
         @endcan
     </div>
 
     <form method="get" action="{{ route('accounts.index') }}" class="mb-4 flex flex-wrap gap-2">
         <label for="account-search" class="sr-only">Search accounts</label>
         <input id="account-search" type="search" name="q" value="{{ request('q') }}" placeholder="Search accounts…" class="crm-input min-w-[14rem] flex-1">
-        <button type="submit" class="crm-btn-secondary">Search</button>
+        <x-button variant="secondary" type="submit">Search</x-button>
     </form>
 
     @php
@@ -45,7 +45,7 @@
         <div class="mb-3 flex flex-wrap items-end gap-2">
             <x-form-field name="action" label="Bulk action" :options="['change_owner' => 'Change Owner', 'delete' => 'Delete']" class="min-w-[12rem]" />
             <x-form-field name="owner_id" label="New owner" :options="$owners->mapWithKeys(fn ($u) => [$u->id => $u->name])->all()" class="min-w-[12rem]" />
-            <button type="submit" class="crm-btn-primary" data-confirm="Apply bulk action to selected accounts?">Apply</button>
+            <x-button variant="primary" type="submit"   data-confirm="Apply bulk action to selected accounts?">Apply</x-button>
         </div>
 
         <x-data-table

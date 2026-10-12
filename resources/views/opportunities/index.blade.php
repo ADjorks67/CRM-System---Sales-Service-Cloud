@@ -16,14 +16,14 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($viewMode === 'archived')
-                <a href="{{ route('opportunities.index') }}" class="crm-btn-secondary">Active</a>
+                <x-button variant="secondary" href="{{ route('opportunities.index') }}">Active</x-button>
             @else
-                <a href="{{ route('opportunities.index', ['view' => 'archived']) }}" class="crm-btn-secondary">Archived</a>
+                <x-button variant="secondary" :href="route('opportunities.index', ['view' => 'archived'])">Archived</x-button>
             @endif
             @can('create', App\Models\Opportunity::class)
-                <a href="{{ route('opportunities.create') }}" class="crm-btn-primary">
+                <x-button variant="primary" href="{{ route('opportunities.create') }}">
                     New Opportunity
-                </a>
+                </x-button>
             @endcan
         </div>
     </div>
@@ -34,7 +34,7 @@
         @endif
         <label for="opportunity-search" class="sr-only">Search opportunities</label>
         <input id="opportunity-search" type="search" name="q" value="{{ request('q') }}" placeholder="Search opportunities…" class="crm-input min-w-[14rem] flex-1">
-        <button type="submit" class="crm-btn-secondary">Search</button>
+        <x-button variant="secondary" type="submit">Search</x-button>
     </form>
 
     @php
@@ -62,7 +62,7 @@
         <div class="mb-3 flex flex-wrap items-end gap-2">
             <x-form-field name="action" label="Bulk action" :options="['change_owner' => 'Change Owner', 'archive' => 'Archive', 'delete' => 'Delete']" class="min-w-[12rem]" />
             <x-form-field name="owner_id" label="New owner" :options="$owners->mapWithKeys(fn ($u) => [$u->id => $u->name])->all()" class="min-w-[12rem]" />
-            <button type="submit" class="crm-btn-primary" data-confirm="Apply bulk action to selected opportunities?">Apply</button>
+            <x-button variant="primary" type="submit"   data-confirm="Apply bulk action to selected opportunities?">Apply</x-button>
         </div>
 
         <x-data-table

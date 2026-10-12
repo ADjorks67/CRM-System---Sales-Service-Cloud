@@ -22,13 +22,13 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('update', $contact)
-                <a href="{{ route('contacts.edit', $contact) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('contacts.edit', $contact) }}">Edit</x-button>
             @endcan
             @can('delete', $contact)
                 <form method="post" action="{{ route('contacts.destroy', $contact) }}" onsubmit="return confirm('Delete this contact?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
         </div>
@@ -42,7 +42,7 @@
                 <input type="checkbox" name="notify_new_owner" value="1" class="size-4 rounded border-border">
                 Notify new owner (stub)
             </label>
-            <button type="submit" class="crm-btn-secondary">Change Owner</button>
+            <x-button variant="secondary" type="submit">Change Owner</x-button>
         </form>
     @endcan
 

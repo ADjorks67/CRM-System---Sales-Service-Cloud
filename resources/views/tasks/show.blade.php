@@ -19,18 +19,18 @@
                 @unless ($task->isCompleted())
                     <form method="post" action="{{ route('tasks.complete', $task) }}">
                         @csrf
-                        <button type="submit" class="crm-btn-primary">Mark Complete</button>
+                        <x-button variant="primary" type="submit">Mark Complete</x-button>
                     </form>
                 @endunless
             @endcan
             @can('update', $task)
-                <a href="{{ route('tasks.edit', $task) }}" class="crm-btn-secondary">Edit</a>
+                <x-button variant="secondary" href="{{ route('tasks.edit', $task) }}">Edit</x-button>
             @endcan
             @can('delete', $task)
                 <form method="post" action="{{ route('tasks.destroy', $task) }}" onsubmit="return confirm('Delete this task?');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="crm-btn-danger">Delete</button>
+                    <x-button variant="danger" type="submit">Delete</x-button>
                 </form>
             @endcan
         </div>
@@ -44,7 +44,7 @@
                 <input type="checkbox" name="notify_new_owner" value="1" class="size-4 rounded border-border" checked>
                 Notify new owner
             </label>
-            <button type="submit" class="crm-btn-secondary">Change Owner</button>
+            <x-button variant="secondary" type="submit">Change Owner</x-button>
         </form>
     @endcan
 

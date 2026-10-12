@@ -9,9 +9,9 @@
             <p class="text-sm text-muted">Service cases (FR-CASE-001).</p>
         </div>
         @can('create', App\Models\CrmCase::class)
-            <a href="{{ route('cases.create') }}" class="crm-btn-primary">
+            <x-button variant="primary" href="{{ route('cases.create') }}">
                 New Case
-            </a>
+            </x-button>
         @endcan
     </div>
 
@@ -27,8 +27,8 @@
             <a
                 href="{{ route('cases.index', array_merge(request()->except('page'), ['view' => $key])) }}"
                 @class([
-                    'crm-btn-primary' => $view === $key,
-                    'crm-btn-secondary' => $view !== $key,
+                    'btn btn-primary' => $view === $key,
+                    'btn btn-secondary' => $view !== $key,
                 ])
             >{{ $label }}</a>
         @endforeach
@@ -38,7 +38,7 @@
         <input type="hidden" name="view" value="{{ $view }}">
         <label for="case-search" class="sr-only">Search cases</label>
         <input id="case-search" type="search" name="q" value="{{ request('q') }}" placeholder="Search cases…" class="crm-input min-w-[14rem] flex-1">
-        <button type="submit" class="crm-btn-secondary">Search</button>
+        <x-button variant="secondary" type="submit">Search</x-button>
     </form>
 
     @php
@@ -69,7 +69,7 @@
             <x-form-field name="action" label="Bulk action" :options="['change_owner' => 'Change Owner', 'change_status' => 'Change Status', 'delete' => 'Delete']" class="min-w-[12rem]" />
             <x-form-field name="owner_id" label="New owner" :options="$owners->mapWithKeys(fn ($u) => [$u->id => $u->name])->all()" class="min-w-[12rem]" />
             <x-form-field name="status" label="New status" :options="$statuses" class="min-w-[12rem]" />
-            <button type="submit" class="crm-btn-secondary" onclick="return confirm('Apply bulk action to selected cases?')">Apply</button>
+            <x-button variant="secondary" type="submit"   onclick="return confirm('Apply bulk action to selected cases?')">Apply</x-button>
         </div>
 
         <x-data-table

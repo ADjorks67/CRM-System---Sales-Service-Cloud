@@ -1,7 +1,8 @@
 /*
- * Shared with the CRM shell (Obsidian and Butter).
- * Names match the welcome page; values match resources/css/app.css.
+ * All colour values live in this file.
+ * The app sets data-theme on <html>. The welcome page leaves it unset and uses the marketing variables below.
  */
+
 :root {
     --navy: #0b0c0c;
     --blue: #e6c85c;
@@ -17,4 +18,111 @@
     --warning: #d9a441;
     --info: #122235;
     --font-brand: Manrope, 'Segoe UI', Arial, sans-serif;
+    --welcome-cream: #f5f3ee;
+    --welcome-paper: #fffdf7;
+    --welcome-line: #e5e2da;
+    --welcome-gold-deep: #b99a3e;
+    --welcome-navy: #122235;
+    --welcome-track: #e5e5e5;
+    --welcome-bar: #d4cfc4;
+    --welcome-sky: #d8edff;
+    --font-headline: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-size-h1: 1.625rem;
+    --font-size-h2: 1.25rem;
+    --font-size-h3: 1rem;
+    --font-size-body: 0.875rem;
+    --font-size-small: 0.75rem;
+    --line-height-body: 1.5;
+    --sidebar-width: 16.25rem;
+    --sidebar-collapsed-width: 0rem;
+    --radius-card: 0.75rem;
+    --shadow-card: none;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --surface: #191a1b;
+    --surface-raised: #2a2c2e;
+    --input: #17191a;
+    --border: #7d838a;
+    --text: #f5f5f4;
+    --text-secondary: #c4c7cc;
+    --text-muted: #a1a5ab;
+    --placeholder: #9aa0a6;
+    --accent: #e6c85c;
+    --accent-hover: #d4b855;
+    --on-accent: #171717;
+    --focus-ring: #f5f5f4;
+    --danger: #b91c1c;
+    --danger-hover: #9f1818;
+    --on-danger: #ffffff;
+    --success: #34d399;
+    --on-success: #052e22;
+    --warning: #d9a441;
+    --info: #9ec5e8;
+    --sidebar: #0b0c0c;
+    --sidebar-text: #f5f5f4;
+    --sidebar-accent: #e6c85c;
+    --sidebar-item: #c4c7cc;
+    --sidebar-label: #a1a5ab;
+    --sidebar-hover: #2a2c2e;
+    --chart-1: #e6c85c;
+    --chart-2: #c4c7cc;
+    --chart-3: #d7b48a;
+    --chart-4: #9ec5e8;
+    --chart-5: #34d399;
+    --chart-6: #d9a441;
+    --chart-7: #f0a0a0;
+    --mark-ink: #0b0c0c;
+    --logo-tile: #e6c85c;
+    --logo-stroke: #0b0c0c;
+    --logo-node: #0b0c0c;
+    --logo-accent: #f5f3ee;
+    --logo-word: #f5f5f4;
+}
+
+:root[data-theme='light'] {
+    color-scheme: light;
+    --bg: #f3f3f3;
+    --surface: #ffffff;
+    --surface-raised: #e7e7e7;
+    --input: #ffffff;
+    --border: #6d6d6d;
+    --text: #181818;
+    --text-secondary: #2a2a2a;
+    --text-muted: #3c3c3c;
+    --placeholder: #5c5c5c;
+    --accent: #0176d3;
+    --accent-hover: #016dc2;
+    --on-accent: #ffffff;
+    --focus-ring: #181818;
+    --danger: #b91c1c;
+    --danger-hover: #9f1818;
+    --on-danger: #ffffff;
+    --success: #087f5b;
+    --on-success: #ffffff;
+    --warning: #8a5a00;
+    --info: #032d60;
+    --sidebar: #0b0c0c;
+    --sidebar-text: #f5f5f4;
+    --sidebar-accent: #e6c85c;
+    --sidebar-item: #c4c7cc;
+    --sidebar-label: #a1a5ab;
+    --sidebar-hover: #2a2c2e;
+    --chart-1: #0176d3;
+    --chart-2: #032d60;
+    --chart-3: #087f5b;
+    --chart-4: #8a5a00;
+    --chart-5: #b91c1c;
+    --chart-6: #3c3c3c;
+    --chart-7: #5c5c5c;
+    --mark-ink: #0b0c0c;
+    --logo-tile: #032d60;
+    --logo-stroke: #ffffff;
+    --logo-node: #ffffff;
+    --logo-accent: #0176d3;
+    --logo-word: #181818;
+    --shadow-card: none;
 }

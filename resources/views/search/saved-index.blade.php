@@ -8,7 +8,7 @@
             <h1>Saved Searches</h1>
             <p class="text-sm text-muted">Your advanced searches (FR-SRCH-003).</p>
         </div>
-        <a href="{{ route('search.advanced.create') }}" class="crm-btn-primary">New advanced search</a>
+        <x-button variant="primary" href="{{ route('search.advanced.create') }}">New advanced search</x-button>
     </div>
 
     <div class="overflow-x-auto rounded bg-card shadow-[var(--shadow-card)]">

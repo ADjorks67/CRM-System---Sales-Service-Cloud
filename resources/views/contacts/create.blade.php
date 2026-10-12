@@ -13,9 +13,9 @@
         @include('contacts._form')
 
         <div class="flex flex-wrap gap-2 pt-2">
-            <button type="submit" name="save_action" value="save" class="crm-btn-primary">Save</button>
-            <button type="submit" name="save_action" value="save_new" class="crm-btn-secondary">Save &amp; New</button>
-            <a href="{{ route('contacts.index') }}" class="crm-btn-secondary">Cancel</a>
+            <x-button variant="primary" type="submit" name="save_action" value="save">Save</x-button>
+            <x-button variant="secondary" type="submit" name="save_action" value="save_new">Save &amp; New</x-button>
+            <x-button variant="ghost" href="{{ route('contacts.index') }}">Cancel</x-button>
         </div>
     </form>
 @endsection

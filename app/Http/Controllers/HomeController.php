@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Lead;
 use App\Services\AssistantRecommendationService;
 use App\Services\HomeDashboardService;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,11 @@ class HomeController extends Controller
 
         $data = $this->dashboard->build($request->user(), $period);
         $data['recommendations'] = $this->assistant->recommendationsFor($request->user());
+        $data['showFirstLead'] = $data['funnel']['total'] == 0
+            && $data['revenueBySource']['total'] == 0
+            && $data['todayTasks']->isEmpty()
+            && $data['todayEvents']->isEmpty()
+            && Lead::query()->visibleTo($request->user())->doesntExist();
 
         return view('home', $data);
     }

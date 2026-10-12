@@ -12,9 +12,9 @@
         <x-form-field name="email" label="Email" type="email" :value="old('email')" required autocomplete="username" />
 
         <div class="flex flex-wrap items-center gap-3 pt-2">
-            <button type="submit" class="crm-btn-primary">
+            <x-button variant="primary" type="submit">
                 Send reset link
-            </button>
+            </x-button>
             <x-ui.back :href="route('login')" label="Back to sign in" />
         </div>
     </form>

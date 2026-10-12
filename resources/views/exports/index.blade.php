@@ -8,7 +8,7 @@
             <h1>Export Data</h1>
             <p class="text-sm text-muted">Download visible records as CSV (data export). Report Excel/PDF export is separate.</p>
         </div>
-        <a href="{{ route('imports.index') }}" class="crm-btn-secondary">Import CSV</a>
+        <x-button variant="secondary" href="{{ route('imports.index') }}">Import CSV</x-button>
     </div>
 
     <ul class="divide-y divide-border rounded bg-card shadow-[var(--shadow-card)]">

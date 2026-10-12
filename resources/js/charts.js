@@ -53,7 +53,7 @@ function bootCharts(root = document) {
                         {
                             label: config.label || 'Series',
                             data: config.values || [],
-                            backgroundColor: config.backgroundColor || crmChartColors.series,
+                            backgroundColor: config.backgroundColor || crmChartColors().series,
                             borderWidth: 0,
                         },
                     ],

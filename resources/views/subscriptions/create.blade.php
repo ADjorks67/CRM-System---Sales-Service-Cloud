@@ -49,7 +49,7 @@
             <input type="time" name="time_of_day" value="{{ old('time_of_day', $timeValue) }}" required class="min-h-11 w-full rounded border border-border bg-page px-3 py-2 text-sm">
         </label>
 
-        <button type="submit" class="crm-btn-primary">Save subscription</button>
+        <x-button variant="primary" type="submit">Save subscription</x-button>
     </form>
 @endsection
 

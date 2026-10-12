@@ -15,9 +15,9 @@
         <x-form-field name="password_confirmation" label="Confirm password" type="password" required autocomplete="new-password" />
 
         <div class="flex flex-wrap items-center gap-3 pt-2">
-            <button type="submit" class="crm-btn-primary">
+            <x-button variant="primary" type="submit">
                 Reset password
-            </button>
+            </x-button>
             <x-ui.back :href="route('login')" label="Back to sign in" />
         </div>
     </form>

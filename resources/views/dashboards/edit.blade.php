@@ -17,6 +17,6 @@
         @csrf
         @method('PUT')
         @include('dashboards._form')
-        <button type="submit" class="crm-btn-primary">Save</button>
+        <x-button variant="primary" type="submit">Save</x-button>
     </form>
 @endsection

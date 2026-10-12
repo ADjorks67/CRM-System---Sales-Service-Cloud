@@ -7,32 +7,51 @@
     <div class="mb-6 flex flex-col justify-between gap-4 border-b border-border pb-4 xl:flex-row xl:items-end">
         <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[0.65rem] font-semibold uppercase tracking-wider text-muted">Executive console</span>
+                <span class="crm-stat-label">Executive console</span>
                 @if (auth()->user()->role)
-                    <span class="crm-badge border border-accent-espresso/40 bg-[#5c4131]/40 text-[#e5bfa9]">
-                        {{ auth()->user()->role->name }}
-                    </span>
+                    <span class="crm-badge">{{ auth()->user()->role->name }}</span>
                 @endif
             </div>
             <h1 class="font-headline text-2xl font-semibold tracking-tight text-primary sm:text-[1.625rem]">
                 Welcome back, {{ auth()->user()->name }}
             </h1>
-            <p class="text-sm text-muted">Pipeline overview for the selected period</p>
+            <p class="text-sm text-text-secondary">Pipeline overview for the selected period</p>
         </div>
-        <form method="get" action="{{ route('home') }}" class="flex flex-wrap items-end gap-2">
-            <x-form-field
-                name="period"
-                label="Period"
-                :value="$period"
-                :options="['current_year' => 'Current year', 'last_year' => 'Last year']"
-                class="min-w-[11rem]"
-            />
-            <x-ui.button type="submit">Apply</x-ui.button>
+        <div class="flex flex-col items-stretch gap-3 sm:items-end">
             @can('create', App\Models\Opportunity::class)
-                <a href="{{ route('opportunities.create') }}" class="crm-btn-primary">Create deal</a>
+                <x-button variant="primary" :href="route('opportunities.create')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Create deal
+                </x-button>
             @endcan
-        </form>
+            <form method="get" action="{{ route('home') }}" class="flex flex-wrap items-end gap-2">
+                <x-form-field
+                    name="period"
+                    label="Period"
+                    :value="$period"
+                    :options="['current_year' => 'Current year', 'last_year' => 'Last year']"
+                    class="min-w-[11rem]"
+                    auto-submit
+                />
+                <x-button type="submit" variant="secondary" data-js-fallback>Apply</x-button>
+            </form>
+        </div>
     </div>
+
+    @if ($showFirstLead)
+        <x-ui.card class="mb-6">
+            <h2 class="font-headline text-base font-semibold text-primary">Add your first lead</h2>
+            <p class="mt-1 text-sm text-text-secondary">Your pipeline is empty. Add a lead, or bring in people you already know.</p>
+            <div class="mt-4 flex flex-wrap items-center gap-4">
+                @can('create', App\Models\Lead::class)
+                    <x-button variant="primary" :href="route('leads.create')">Add your first lead</x-button>
+                @endcan
+                @can('permission', 'leads.create')
+                    <a href="{{ route('imports.index') }}">Import contacts from CSV</a>
+                @endcan
+            </div>
+        </x-ui.card>
+    @endif
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <x-ui.stat-card

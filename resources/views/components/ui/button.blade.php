@@ -5,21 +5,12 @@
 ])
 
 @php
-    $classes = match ($variant) {
-        'secondary' => 'crm-btn-secondary',
-        'violet' => 'crm-btn-violet',
-        'danger' => 'crm-btn-danger',
-        'ghost' => 'crm-btn-ghost',
-        default => 'crm-btn-primary',
+    $variant = match ($variant) {
+        'violet', 'success' => 'secondary',
+        default => $variant,
     };
 @endphp
 
-@if ($href)
-    <a href="{{ $href }}" {{ $attributes->merge(['class' => $classes]) }}>
-        {{ $slot }}
-    </a>
-@else
-    <button type="{{ $type }}" {{ $attributes->merge(['class' => $classes]) }}>
-        {{ $slot }}
-    </button>
-@endif
+<x-button :variant="$variant" :type="$type" :href="$href" {{ $attributes }}>
+    {{ $slot }}
+</x-button>

@@ -8,9 +8,9 @@
             <h1>Users</h1>
             <p class="text-sm text-muted">System Administrator user management.</p>
         </div>
-        <a href="{{ route('users.create') }}" class="crm-btn-primary">
+        <x-button variant="primary" href="{{ route('users.create') }}">
             New User
-        </a>
+        </x-button>
     </div>
 
     @php

@@ -16,7 +16,7 @@
             @error('code')
                 <p class="text-sm text-error">{{ $message }}</p>
             @enderror
-            <button type="submit" class="crm-btn-primary w-full">Verify</button>
+            <x-button type="submit" variant="primary" class="w-full">Verify</x-button>
         </form>
 
         <form method="post" action="{{ route('mfa.challenge.resend') }}" class="mt-3">

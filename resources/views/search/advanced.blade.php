@@ -88,7 +88,7 @@
         </fieldset>
 
         <div class="flex flex-wrap gap-2">
-            <button type="submit" class="crm-btn-primary">Run search</button>
+            <x-button variant="primary" type="submit">Run search</x-button>
         </div>
     </form>
 
@@ -108,7 +108,7 @@
             <span class="mb-1 block font-medium">Save as</span>
             <input type="text" name="name" required maxlength="120" placeholder="My search" class="min-h-11 w-full rounded border border-border bg-page px-3 py-2 text-sm">
         </label>
-        <button type="submit" class="crm-btn-secondary">Save search</button>
+        <x-button variant="secondary" type="submit">Save search</x-button>
     </form>
 
     @if ($results !== null)

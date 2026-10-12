@@ -3,19 +3,57 @@ import './bootstrap';
 (() => {
     const root = document.documentElement;
 
-    const applyTheme = (light) => {
-        root.classList.toggle('light', light);
+    const applyTheme = (theme) => {
+        root.dataset.theme = theme === 'light' ? 'light' : 'dark';
         try {
-            localStorage.setItem('crm-theme-v2', light ? 'light' : 'dark');
-            localStorage.removeItem('crm-theme');
+            localStorage.setItem('crm-theme', root.dataset.theme);
+            localStorage.removeItem('crm-theme-v2');
         } catch (e) {}
     };
 
     document.querySelectorAll('#crm-theme-toggle').forEach((btn) => {
         btn.addEventListener('click', () => {
-            applyTheme(! root.classList.contains('light'));
+            applyTheme(root.dataset.theme === 'light' ? 'dark' : 'light');
         });
     });
+
+    const search = document.getElementById('global-search');
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+            return;
+        }
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) {
+            return;
+        }
+        if (! search) {
+            return;
+        }
+        event.preventDefault();
+        search.focus();
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (! (form instanceof HTMLFormElement) || event.defaultPrevented) {
+            return;
+        }
+        window.setTimeout(() => {
+            form.querySelectorAll('button[type="submit"].btn, button[type="submit"].btn-primary, button[type="submit"].btn-secondary, button[type="submit"].btn-danger').forEach((button) => {
+                button.classList.add('is-loading');
+                button.setAttribute('aria-disabled', 'true');
+                button.setAttribute('disabled', 'disabled');
+            });
+        }, 0);
+    });
+
+    document.querySelectorAll('[data-auto-submit]').forEach((field) => {
+        field.addEventListener('change', () => {
+            field.form?.requestSubmit();
+            document.querySelectorAll('[data-js-fallback]').forEach((node) => node.setAttribute('hidden', 'hidden'));
+        });
+    });
+    document.querySelectorAll('[data-js-fallback]').forEach((node) => node.setAttribute('hidden', 'hidden'));
 
     const sidebar = document.getElementById('crm-sidebar');
     const toggle = document.getElementById('crm-sidebar-toggle');

@@ -43,7 +43,7 @@ export function createCrmCalendar(elementOrSelector, options = {}) {
         selectable: true,
         nowIndicator: true,
         dayMaxEvents: true,
-        eventColor: '#E6C85C',
+        eventColor: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
         ...options,
         plugins: options.plugins || defaultPlugins,
     });

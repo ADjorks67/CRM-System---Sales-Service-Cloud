@@ -9,7 +9,7 @@
             <p class="text-sm text-muted">Pre-built reports (FR-RPT-002) and custom saved reports (FR-RPT-003).</p>
         </div>
         @can('viewAny', App\Models\SavedReport::class)
-            <a href="{{ route('saved-reports.index') }}" class="crm-btn-secondary">Custom Reports</a>
+            <x-button variant="secondary" href="{{ route('saved-reports.index') }}">Custom Reports</x-button>
         @endcan
     </div>
 
