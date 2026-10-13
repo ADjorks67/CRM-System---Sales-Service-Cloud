@@ -9,6 +9,8 @@
             <p class="text-sm text-muted">
                 @if ($viewMode === 'archived')
                     Archived opportunities.
+                @elseif ($viewMode === 'open')
+                    Open opportunities.
                 @else
                     Active pipeline (FR-OPP-001).
                 @endif
@@ -29,8 +31,8 @@
     </div>
 
     <form method="get" action="{{ route('opportunities.index') }}" class="mb-4 flex flex-wrap gap-2">
-        @if ($viewMode === 'archived')
-            <input type="hidden" name="view" value="archived">
+        @if (in_array($viewMode, ['archived', 'open'], true))
+            <input type="hidden" name="view" value="{{ $viewMode }}">
         @endif
         <label for="opportunity-search" class="sr-only">Search opportunities</label>
         <input id="opportunity-search" type="search" name="q" value="{{ request('q') }}" placeholder="Search opportunities…" class="crm-input min-w-[14rem] flex-1">

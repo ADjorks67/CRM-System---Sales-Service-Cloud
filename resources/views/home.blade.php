@@ -20,7 +20,7 @@
         <div class="flex flex-col items-stretch gap-3 sm:items-end">
             @can('create', App\Models\Opportunity::class)
                 <x-button variant="primary" :href="route('opportunities.create')">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    <x-icon name="plus" :size="16" />
                     Create deal
                 </x-button>
             @endcan
@@ -53,34 +53,44 @@
         </x-ui.card>
     @endif
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <x-ui.stat-card
+    <div class="stat-grid">
+        <x-stat-card
             label="Open pipeline"
-            :value="number_format($funnel['total'], 0)"
-            hint="Sum of open opportunity amounts"
-            tone="primary"
-            icon="currency-dollar"
+            :value="$funnel['total']"
+            format="currency"
+            caption="Sum of open opportunity amounts"
+            icon="opportunities"
+            :href="route('opportunities.index', ['view' => 'open'])"
+            hint="Add a deal"
+            :hint-href="auth()->user()->can('create', App\Models\Opportunity::class) ? route('opportunities.create') : null"
         />
-        <x-ui.stat-card
+        <x-stat-card
             label="Potential revenue"
-            :value="number_format($revenueBySource['total'], 0)"
-            hint="By lead source this period"
-            tone="navy"
-            icon="chart-pie"
+            :value="$revenueBySource['total']"
+            format="currency"
+            caption="By lead source this period"
+            icon="reports"
+            :href="route('reports.index')"
+            hint="Add a deal"
+            :hint-href="auth()->user()->can('create', App\Models\Opportunity::class) ? route('opportunities.create') : null"
         />
-        <x-ui.stat-card
+        <x-stat-card
             label="Tasks due today"
-            :value="(string) $todayTasks->count()"
-            hint="Your open tasks due today"
-            tone="espresso"
-            icon="list-check"
+            :value="$todayTasks->count()"
+            caption="Your open tasks due today"
+            icon="tasks"
+            :href="route('tasks.index', ['view' => 'today'])"
+            hint="Add a task"
+            :hint-href="auth()->user()->can('create', App\Models\Task::class) ? route('tasks.create') : null"
         />
-        <x-ui.stat-card
+        <x-stat-card
             label="Events today"
-            :value="(string) $todayEvents->count()"
-            hint="On your calendar"
-            tone="info"
-            icon="calendar-event"
+            :value="$todayEvents->count()"
+            caption="On your calendar"
+            icon="calendar"
+            :href="route('calendar.index')"
+            hint="Add an event"
+            :hint-href="auth()->user()->can('create', App\Models\Event::class) ? route('events.create') : null"
         />
     </div>
 

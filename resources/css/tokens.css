@@ -43,10 +43,23 @@
     --font-size-body: 0.875rem;
     --font-size-small: 0.75rem;
     --line-height-body: 1.5;
-    --sidebar-width: 16.25rem;
-    --sidebar-collapsed-width: 0rem;
-    --radius-card: 0.75rem;
-    --shadow-card: none;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 32px;
+    --space-8: 48px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-card: var(--radius-md);
+    --shadow-1: 0 1px 2px color-mix(in srgb, var(--navy) 18%, transparent);
+    --shadow-2: 0 8px 24px color-mix(in srgb, var(--navy) 18%, transparent);
+    --shadow-card: var(--shadow-1);
+    --sidebar-width: 260px;
+    --sidebar-collapsed-width: 72px;
 }
 
 :root[data-theme='dark'] {
@@ -54,6 +67,7 @@
     --bg: #0a0a0a;
     --surface: #191a1b;
     --surface-raised: #2a2c2e;
+    --surface-hover: var(--surface-raised);
     --input: #17191a;
     --border: #7d838a;
     --text: #f5f5f4;
@@ -97,6 +111,7 @@
     --bg: #f3f3f3;
     --surface: #ffffff;
     --surface-raised: #e7e7e7;
+    --surface-hover: var(--surface-raised);
     --input: #ffffff;
     --border: #6d6d6d;
     --text: #181818;
@@ -133,5 +148,5 @@
     --logo-node: #ffffff;
     --logo-accent: #0176d3;
     --logo-word: #181818;
-    --shadow-card: none;
+    --shadow-card: var(--shadow-1);
 }

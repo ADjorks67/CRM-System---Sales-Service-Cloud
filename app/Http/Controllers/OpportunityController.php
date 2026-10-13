@@ -54,10 +54,19 @@ class OpportunityController extends Controller
             ->visibleTo($request->user())
             ->with(['owner', 'account']);
 
-        if ($request->query('view') === 'archived') {
+        $view = $request->query('view');
+        if (! in_array($view, ['archived', 'open'], true)) {
+            $view = 'active';
+        }
+
+        if ($view === 'archived') {
             $query->whereNotNull('archived_at');
         } else {
             $query->notArchived();
+
+            if ($view === 'open') {
+                $query->where('is_closed', false);
+            }
         }
 
         $this->applySearch($query, $request->string('q')->toString(), [
@@ -81,7 +90,7 @@ class OpportunityController extends Controller
             'direction' => $applied['direction'],
             'owners' => User::query()->orderBy('name')->get(['id', 'name']),
             'stages' => PicklistOptions::options('opportunity_stage'),
-            'viewMode' => $request->query('view') === 'archived' ? 'archived' : 'active',
+            'viewMode' => $view,
         ]);
     }
 

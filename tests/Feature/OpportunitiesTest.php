@@ -142,3 +142,20 @@ test('archive hides opportunity from default index', function () {
         ->assertOk()
         ->assertSee('To Archive');
 });
+
+test('the open opportunity list hides closed deals', function () {
+    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $account = Account::factory()->ownedBy($user)->create();
+    Opportunity::factory()->ownedBy($user)->forAccount($account)->create([
+        'name' => 'Open Filter Deal',
+    ]);
+    Opportunity::factory()->ownedBy($user)->forAccount($account)->withStage('closed_won')->create([
+        'name' => 'Closed Filter Deal',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('opportunities.index', ['view' => 'open']))
+        ->assertOk()
+        ->assertSee('Open Filter Deal')
+        ->assertDontSee('Closed Filter Deal');
+});

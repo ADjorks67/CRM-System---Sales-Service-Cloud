@@ -14,33 +14,10 @@
             title="Hide navigation"
         >
             <span class="sr-only">Toggle navigation</span>
-            {{-- Tabler: menu-2 — mobile open --}}
-            <svg data-sidebar-icon="menu" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-                <path d="M4 6l16 0" />
-                <path d="M4 12l16 0" />
-                <path d="M4 18l16 0" />
-            </svg>
-            {{-- Tabler: x — mobile close --}}
-            <svg data-sidebar-icon="close" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-                <path d="M18 6l-12 12" />
-                <path d="M6 6l12 12" />
-            </svg>
-            {{-- Tabler: layout-sidebar-left-collapse — desktop hide --}}
-            <svg data-sidebar-icon="expanded" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-                <path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" />
-                <path d="M9 4v16" />
-                <path d="M15 10l-2 2l2 2" />
-            </svg>
-            {{-- Tabler: layout-sidebar-left-expand — desktop show --}}
-            <svg data-sidebar-icon="collapsed" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-                <path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" />
-                <path d="M9 4v16" />
-                <path d="M14 10l2 2l-2 2" />
-            </svg>
+            <x-icon name="menu" :size="20" data-sidebar-icon="menu" />
+            <x-icon name="x" :size="20" data-sidebar-icon="close" />
+            <x-icon name="panel-left-close" :size="20" data-sidebar-icon="expanded" />
+            <x-icon name="panel-left-open" :size="20" data-sidebar-icon="collapsed" />
         </button>
 
         <div class="min-w-0 flex-1">
@@ -76,13 +53,13 @@
         @auth
             <div class="hidden items-center gap-1.5 xl:flex">
                 @can('create', App\Models\Lead::class)
-                    <x-button variant="secondary" :href="route('leads.create')">+ Lead</x-button>
+                    <x-button variant="secondary" :href="route('leads.create')"><x-icon name="plus" :size="16" /> Lead</x-button>
                 @endcan
                 @can('create', App\Models\Opportunity::class)
-                    <x-button variant="secondary" :href="route('opportunities.create')">+ Deal</x-button>
+                    <x-button variant="secondary" :href="route('opportunities.create')"><x-icon name="plus" :size="16" /> Deal</x-button>
                 @endcan
                 @can('create', App\Models\CrmCase::class)
-                    <x-button variant="secondary" :href="route('cases.create')">+ Case</x-button>
+                    <x-button variant="secondary" :href="route('cases.create')"><x-icon name="plus" :size="16" /> Case</x-button>
                 @endcan
             </div>
 
@@ -94,8 +71,8 @@
                     aria-label="Toggle dark mode"
                     title="Toggle theme"
                 >
-                    <svg class="size-5 light:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-                    <svg class="hidden size-5 light:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    <x-icon name="sun" :size="20" class="light:hidden" />
+                    <x-icon name="moon" :size="20" class="hidden light:block" />
                 </button>
 
                 <details class="relative">
@@ -104,6 +81,7 @@
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </span>
                         <span class="hidden max-w-[8rem] truncate sm:inline">{{ auth()->user()->name }}</span>
+                        <x-icon name="chevron-down" :size="16" />
                     </summary>
                     <div class="absolute right-0 z-50 mt-2 w-56 rounded-lg border border-border bg-card py-2 text-sm shadow-lg">
                         <p class="border-b border-border px-3 py-2 text-xs text-muted">

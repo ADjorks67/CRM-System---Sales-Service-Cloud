@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -31,6 +32,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventLazyLoading(! $this->app->isProduction() && ! $this->app->runningUnitTests());
+
+        View::composer('components.layout.sidebar', function ($view): void {
+            $user = auth()->user();
+            $openTaskCount = 0;
+
+            if ($user instanceof User) {
+                $openTaskCount = Task::query()->visibleTo($user)->open()->count();
+            }
+
+            $view->with('openTaskCount', $openTaskCount);
+        });
 
         Relation::enforceMorphMap([
             'account' => Account::class,

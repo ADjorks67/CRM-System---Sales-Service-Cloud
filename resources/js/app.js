@@ -107,8 +107,8 @@ import './bootstrap';
 
         setToggleChrome({
             expanded: ! collapsed,
-            label: collapsed ? 'Show navigation' : 'Hide navigation',
-            title: collapsed ? 'Show navigation' : 'Hide navigation',
+            label: collapsed ? 'Expand navigation' : 'Collapse navigation',
+            title: collapsed ? 'Expand navigation' : 'Collapse navigation',
         });
 
         // Desktop never uses the mobile overlay.
@@ -175,6 +175,40 @@ import './bootstrap';
     }
 
     syncMode();
+
+    const navTooltip = document.createElement('div');
+    navTooltip.className = 'nav-tooltip';
+    navTooltip.hidden = true;
+    document.body.appendChild(navTooltip);
+
+    const showNavTooltip = (link) => {
+        if (! root.classList.contains('sidebar-collapsed') || ! isDesktop()) {
+            navTooltip.hidden = true;
+            return;
+        }
+
+        const label = link.querySelector('.nav-label')?.textContent?.trim();
+        if (! label) {
+            return;
+        }
+
+        const rect = link.getBoundingClientRect();
+        navTooltip.textContent = label;
+        navTooltip.hidden = false;
+        navTooltip.style.top = `${rect.top + (rect.height / 2)}px`;
+        navTooltip.style.left = `${rect.right + 8}px`;
+    };
+
+    const hideNavTooltip = () => {
+        navTooltip.hidden = true;
+    };
+
+    sidebar?.querySelectorAll('.crm-nav-link').forEach((link) => {
+        link.addEventListener('mouseenter', () => showNavTooltip(link));
+        link.addEventListener('focus', () => showNavTooltip(link));
+        link.addEventListener('mouseleave', hideNavTooltip);
+        link.addEventListener('blur', hideNavTooltip);
+    });
 
     const input = document.getElementById('global-search');
     const panel = document.getElementById('global-search-suggest');
