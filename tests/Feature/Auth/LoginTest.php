@@ -8,8 +8,10 @@ beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 });
 
-test('guests are redirected from home to login', function () {
-    $this->get(route('home'))->assertRedirect(route('login'));
+test('guests see the welcome page at the site root', function () {
+    $this->get(route('welcome'))
+        ->assertOk()
+        ->assertSee('Welcome to Relata', false);
 });
 
 test('users can authenticate with valid credentials', function () {
@@ -21,7 +23,7 @@ test('users can authenticate with valid credentials', function () {
     $this->post(route('login.store'), [
         'email' => 'rep@example.com',
         'password' => 'Password1!',
-    ])->assertRedirect(route('home'));
+    ])->assertRedirect(route('welcome'));
 
     $this->assertAuthenticatedAs($user);
 });
@@ -76,7 +78,7 @@ test('remember me checkbox is accepted', function () {
         'remember' => '1',
     ]);
 
-    $response->assertRedirect(route('home'));
+    $response->assertRedirect(route('welcome'));
     $this->assertAuthenticated();
     expect($response->headers->getCookies())->not->toBeEmpty();
 });
@@ -86,7 +88,7 @@ test('authenticated users are redirected away from login', function () {
 
     $this->actingAs($user)
         ->get(route('login'))
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('welcome'));
 });
 
 test('users can logout', function () {

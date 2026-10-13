@@ -21,9 +21,9 @@ test('the signed-in header links the Relata mark home', function () {
     $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('relata-header-link', false)
-        ->assertSee(route('home'), false)
+        ->assertSee(route('welcome'), false)
         ->assertSee('aria-label="Relata"', false);
 });

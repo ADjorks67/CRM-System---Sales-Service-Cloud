@@ -8,15 +8,17 @@ beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 });
 
-test('the home page requires authentication', function () {
-    $this->get(route('home'))->assertRedirect(route('login'));
+test('guests see the welcome page instead of the dashboard', function () {
+    $this->get(route('welcome'))
+        ->assertOk()
+        ->assertSee('Welcome to Relata', false);
 });
 
 test('authenticated users can view the home page', function () {
     $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Home', false)
         ->assertSee('Leads', false)

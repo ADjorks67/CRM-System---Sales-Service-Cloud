@@ -4,10 +4,17 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/welcome', WelcomeController::class)->name('welcome');
+Route::get('/', function () {
+    if (auth()->check()) {
+        return app(HomeController::class)(request());
+    }
+
+    return app(WelcomeController::class)();
+})->name('welcome');
+
+Route::permanentRedirect('/welcome', '/');
 
 Route::middleware('auth')->group(function (): void {
-    Route::get('/', HomeController::class)->name('home');
     Route::post('/home/assistant/dismiss', [HomeController::class, 'dismissAssistant'])->name('home.assistant.dismiss');
 });
 

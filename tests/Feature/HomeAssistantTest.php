@@ -49,7 +49,7 @@ test('FR-HOME-007 shows inactive account and stale closing opportunity recommend
     ]);
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Quiet Account Co')
         ->assertSee('No Task or Event activity')
@@ -70,12 +70,12 @@ test('FR-HOME-007 dismiss hides recommendation for user', function () {
 
     $this->actingAs($user)
         ->post(route('home.assistant.dismiss'), ['recommendation_key' => $key])
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('welcome'));
 
     expect(AssistantDismissal::query()->where('user_id', $user->id)->where('recommendation_key', $key)->exists())->toBeTrue();
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertDontSee('Dismiss Me Account');
 });
@@ -91,7 +91,7 @@ test('FR-HOME-007 respects visibleTo for inactive accounts', function () {
     ]);
 
     $this->actingAs($rep)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertDontSee('Other Quiet Corp');
 });

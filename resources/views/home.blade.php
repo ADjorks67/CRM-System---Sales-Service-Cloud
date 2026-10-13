@@ -24,7 +24,7 @@
                     Create deal
                 </x-button>
             @endcan
-            <form method="get" action="{{ route('home') }}" class="flex flex-wrap items-end gap-2">
+            <form method="get" action="{{ route('welcome') }}" class="flex flex-wrap items-end gap-2">
                 <x-form-field
                     name="period"
                     label="Period"

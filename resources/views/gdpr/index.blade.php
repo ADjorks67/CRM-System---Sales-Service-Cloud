@@ -6,7 +6,7 @@
     <div class="mb-4">
         <nav class="text-sm text-muted" aria-label="Breadcrumb">
             <ol class="flex flex-wrap gap-1">
-                <li><a href="{{ route('home') }}" class="text-secondary no-underline hover:underline">Home</a></li>
+                <li><a href="{{ route('welcome') }}" class="text-secondary no-underline hover:underline">Home</a></li>
                 <li aria-hidden="true">/</li>
                 <li><a href="{{ route('users.index') }}" class="text-secondary no-underline hover:underline">Users</a></li>
                 <li aria-hidden="true">/</li>

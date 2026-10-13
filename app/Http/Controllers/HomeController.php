@@ -43,7 +43,7 @@ class HomeController extends Controller
         $this->assistant->dismiss($request->user(), $validated['recommendation_key']);
 
         return redirect()
-            ->route('home')
+            ->route('welcome')
             ->with('success', 'Recommendation dismissed.');
     }
 }

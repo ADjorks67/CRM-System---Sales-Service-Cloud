@@ -26,6 +26,15 @@
     --welcome-track: #e5e5e5;
     --welcome-bar: #d4cfc4;
     --welcome-sky: #d8edff;
+    --surface: #191a1b;
+    --border: #7d838a;
+    --text: #f5f5f4;
+    --text-secondary: #c4c7cc;
+    --text-muted: #a1a5ab;
+    --accent: #e6c85c;
+    --chart-1: #e6c85c;
+    --chart-2: #c4c7cc;
+    --chart-3: #d7b48a;
     --font-headline: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-size-h1: 1.625rem;

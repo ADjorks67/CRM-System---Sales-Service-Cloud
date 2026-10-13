@@ -46,7 +46,7 @@ test('phase 3 mvp gate covers cases opportunities search reports and home', func
         ->assertOk();
 
     $this->actingAs($admin)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Pipeline Funnel');
 

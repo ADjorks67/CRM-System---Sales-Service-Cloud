@@ -3,7 +3,7 @@
 ])
 
 @php
-    $homeItem = ['label' => 'Home', 'route' => 'home', 'match' => 'home', 'icon' => 'home'];
+    $homeItem = ['label' => 'Home', 'route' => 'welcome', 'match' => 'welcome', 'icon' => 'home'];
     $navGroups = [
         'Sales' => [
             ['label' => 'Leads', 'route' => 'leads.index', 'match' => 'leads.*', 'icon' => 'user-plus'],
@@ -40,7 +40,7 @@
     tabindex="-1"
 >
     <div class="flex h-16 items-center border-b border-border px-4">
-        <a href="{{ route('home') }}" class="relata-header-link" aria-label="Relata, home">
+        <a href="{{ route('welcome') }}" class="relata-header-link" aria-label="Relata, home">
             <x-logo size="sm" theme="dark" />
         </a>
     </div>

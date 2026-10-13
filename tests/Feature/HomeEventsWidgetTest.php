@@ -24,7 +24,7 @@ test('home shows todays events and tasks widgets', function () {
     ]);
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Morning Sync')
         ->assertSee('Call prospect')
@@ -36,7 +36,7 @@ test('home events widget empty state', function () {
     $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('No events scheduled for today')
         ->assertSee('No tasks due today');

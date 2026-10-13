@@ -136,7 +136,7 @@ test('home leads list and a form render in the themed shell', function () {
     $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Add your first lead', false)
         ->assertSee('dataset.theme', false)

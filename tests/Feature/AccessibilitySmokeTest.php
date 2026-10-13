@@ -23,7 +23,7 @@ test('authenticated layout exposes primary nav landmark and skip link', function
     $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Skip to main content', false)
         ->assertSee('aria-label="Primary"', false)

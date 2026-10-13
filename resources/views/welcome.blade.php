@@ -1,6 +1,8 @@
 @php
     $primaryLabel = $adminExists ? 'Log in' : 'Set up Relata';
-    $primaryUrl = route('login');
+    $primaryUrl = ($adminExists || ! \Illuminate\Support\Facades\Route::has('setup'))
+        ? route('login')
+        : route('setup');
     $features = [
         ['Sales', 'Leads', 'Capture and qualify people who might buy, from first enquiry through conversion.', 'funnel'],
         ['Sales', 'Accounts and contacts', 'Keep companies and the people who work there on one record.', 'building'],
@@ -29,21 +31,20 @@
         <div class="wrap">
             <a class="brand" href="{{ route('welcome') }}" aria-label="Relata">
                 <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
-                    <rect width="64" height="64" rx="16" fill="#e6c85c"/>
-                    <path d="M20 22 L44 22 L32 46 Z" fill="none" stroke="#0b0c0c" stroke-width="3" stroke-linejoin="round"/>
-                    <circle cx="20" cy="22" r="7" fill="#0b0c0c"/>
-                    <circle cx="44" cy="22" r="7" fill="#f5f3ee"/>
-                    <circle cx="32" cy="46" r="7" fill="#0b0c0c"/>
+                    <rect width="64" height="64" rx="16" fill="var(--blue)"/>
+                    <path d="M20 22 L44 22 L32 46 Z" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+                    <circle cx="20" cy="22" r="7" fill="var(--ink)"/>
+                    <circle cx="44" cy="22" r="7" fill="var(--welcome-cream)"/>
+                    <circle cx="32" cy="46" r="7" fill="var(--ink)"/>
                 </svg>
                 Relata
             </a>
-            <a class="btn btn-light" href="{{ $primaryUrl }}">{{ $primaryLabel }}</a>
+            <a class="btn btn-primary" href="{{ $primaryUrl }}">{{ $primaryLabel }}</a>
         </div>
     </header>
 
     <main>
         <section class="hero" aria-labelledby="welcome-heading">
-            <div class="hero-orb" aria-hidden="true"></div>
             <div class="wrap hero-grid">
                 <div>
                     <p class="eyebrow">Sales and service</p>
@@ -76,20 +77,28 @@
                         <div>
                             <p class="mock-label">Pipeline</p>
                             <div class="funnel" aria-hidden="true">
-                                <p>Qualification <span class="bar" style="width:100%"></span></p>
-                                <p>Proposal <span class="bar" style="width:78%"></span></p>
-                                <p>Negotiation <span class="bar" style="width:58%"></span></p>
-                                <p>Closed Won <span class="bar" style="width:40%"></span></p>
+                                <div class="funnel-row"><span>Qualification</span><span class="bar bar-1"></span></div>
+                                <div class="funnel-row"><span>Proposal</span><span class="bar bar-2"></span></div>
+                                <div class="funnel-row"><span>Negotiation</span><span class="bar bar-3"></span></div>
+                                <div class="funnel-row"><span>Closed Won</span><span class="bar bar-4"></span></div>
                             </div>
                         </div>
-                        <div class="donut-wrap">
-                            <svg width="72" height="72" viewBox="0 0 36 36" aria-hidden="true">
-                                <circle cx="18" cy="18" r="14" fill="none" stroke="#e5e2da" stroke-width="4"/>
-                                <circle cx="18" cy="18" r="14" fill="none" stroke="#e6c85c" stroke-width="4" stroke-dasharray="40 48" transform="rotate(-90 18 18)"/>
-                                <circle cx="18" cy="18" r="14" fill="none" stroke="#b99a3e" stroke-width="4" stroke-dasharray="22 66" stroke-dashoffset="-40" transform="rotate(-90 18 18)"/>
-                                <circle cx="18" cy="18" r="14" fill="none" stroke="#122235" stroke-width="4" stroke-dasharray="14 74" stroke-dashoffset="-62" transform="rotate(-90 18 18)"/>
-                            </svg>
-                            <p class="mock-label">Revenue by source</p>
+                        <div class="donut-block">
+                            <p class="mock-title">Revenue by source</p>
+                            <div class="donut-wrap">
+                                <svg class="donut" width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+                                    <g fill="none" stroke-width="18" transform="rotate(-90 60 60)">
+                                        <circle cx="60" cy="60" r="51" stroke="var(--accent)" stroke-dasharray="139.1 181.3"/>
+                                        <circle cx="60" cy="60" r="51" stroke="var(--sky)" stroke-dasharray="96.8 223.6" stroke-dashoffset="-145.1"/>
+                                        <circle cx="60" cy="60" r="51" stroke="var(--chart-2)" stroke-dasharray="66.5 253.9" stroke-dashoffset="-247.9"/>
+                                    </g>
+                                </svg>
+                                <ul class="donut-legend">
+                                    <li><i class="swatch swatch-web"></i><span>Web</span><span>00</span></li>
+                                    <li><i class="swatch swatch-referral"></i><span>Referral</span><span>00</span></li>
+                                    <li><i class="swatch swatch-social"></i><span>Social</span><span>00</span></li>
+                                </ul>
+                            </div>
                         </div>
                         <div class="cases" aria-hidden="true">
                             <div class="case-row"><span><i class="dot dot-high"></i> Priority high</span><span>00</span></div>
@@ -103,9 +112,22 @@
 
         <section class="trust" aria-label="What Relata covers">
             <div class="wrap trust-grid">
-                @foreach (['Leads to deals in one place', 'Role-based access', 'Works on phone and desktop', 'Reports and dashboards'] as $fact)
+                @foreach ([
+                    ['funnel', 'Leads to deals in one place'],
+                    ['shield', 'Role-based access'],
+                    ['devices', 'Works on phone and desktop'],
+                    ['chart', 'Reports and dashboards'],
+                ] as [$icon, $fact])
                     <div class="fact">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8 12l2.5 2.5L16 9"/></svg>
+                        @if ($icon === 'funnel')
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg>
+                        @elseif ($icon === 'shield')
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+                        @elseif ($icon === 'devices')
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="2"/><path d="M6 18h6M9 14v4"/><rect x="16" y="8" width="6" height="12" rx="1.5"/></svg>
+                        @else
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+                        @endif
                         <p>{{ $fact }}</p>
                     </div>
                 @endforeach
@@ -118,21 +140,21 @@
                 <div class="steps">
                     <article class="card">
                         <div class="step-no" aria-hidden="true">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f5f3ee" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M19 8v6M16 11h6"/></svg>
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--welcome-cream)" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M19 8v6M16 11h6"/></svg>
                         </div>
                         <h3>1. Add a lead</h3>
                         <p>Record the person and company, then work the lead until it is ready to convert.</p>
                     </article>
                     <article class="card">
                         <div class="step-no" aria-hidden="true">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f5f3ee" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--welcome-cream)" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         </div>
                         <h3>2. Keep the account</h3>
                         <p>Conversion creates the account and contact, and can open an opportunity.</p>
                     </article>
                     <article class="card">
                         <div class="step-no" aria-hidden="true">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f5f3ee" stroke-width="2" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--welcome-cream)" stroke-width="2" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>
                         </div>
                         <h3>3. Read the result</h3>
                         <p>Reports and dashboards show the pipeline, cases, and work that is due.</p>
@@ -191,7 +213,7 @@
                         <span class="stage is-won">Closed Won</span>
                         <span class="stage">Closed Lost</span>
                     </div>
-                    <p class="caption" style="margin-top:0.75rem">Probability updates automatically</p>
+                    <p class="caption caption-spaced">Probability updates automatically</p>
                     <div class="probs" aria-hidden="true">
                         <span>10%</span><span>20%</span><span>65%</span><span>80%</span><span>100%</span><span>0%</span>
                     </div>

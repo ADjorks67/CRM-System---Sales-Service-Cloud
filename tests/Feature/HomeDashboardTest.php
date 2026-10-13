@@ -25,7 +25,7 @@ test('home dashboard renders pipeline widgets for sales users', function () {
     app(StageService::class)->changeStage($opp, 'negotiation_review', $user);
 
     $this->actingAs($user)
-        ->get(route('home'))
+        ->get(route('welcome'))
         ->assertOk()
         ->assertSee('Pipeline Funnel')
         ->assertSee('Revenue by Source')

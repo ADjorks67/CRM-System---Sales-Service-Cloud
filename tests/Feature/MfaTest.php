@@ -57,7 +57,7 @@ test('valid otp completes login', function () {
     ]);
 
     $this->post(route('mfa.challenge.store'), ['code' => $code])
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('welcome'));
 
     $this->assertAuthenticatedAs($user);
 });
@@ -101,7 +101,7 @@ test('backup code can complete mfa challenge once', function () {
     ]);
 
     $this->post(route('mfa.challenge.store'), ['code' => $codes[0]])
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('welcome'));
 
     $this->assertAuthenticatedAs($user);
 
