@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role_id', 'is_active', 'failed_login_attempts', 'locked_until', 'mfa_enabled'])]
+#[Fillable(['company_id', 'name', 'email', 'password', 'role_id', 'is_active', 'failed_login_attempts', 'locked_until', 'mfa_enabled', 'must_change_password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -23,6 +23,10 @@ class User extends Authenticatable
 
     public const LOCKOUT_MINUTES = 30;
 
+    protected $attributes = [
+        'must_change_password' => false,
+    ];
+
     protected function casts(): array
     {
         return [
@@ -30,9 +34,15 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'mfa_enabled' => 'boolean',
+            'must_change_password' => 'boolean',
             'locked_until' => 'datetime',
             'failed_login_attempts' => 'integer',
         ];
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public function role(): BelongsTo

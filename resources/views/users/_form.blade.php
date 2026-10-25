@@ -18,7 +18,7 @@
         type="password"
         :required="! isset($user)"
         autocomplete="new-password"
-        help="{{ isset($user) ? 'Leave blank to keep the current password.' : 'Min. 8 characters with upper, lower, and a number.' }}"
+        help="{{ isset($user) ? 'Leave blank to keep the current password.' : 'Temporary. They must replace it the first time they sign in. Min. 8 characters with upper, lower, and a number.' }}"
     />
     <x-form-field name="password_confirmation" label="Confirm password" type="password" :required="! isset($user)" autocomplete="new-password" />
 </div>

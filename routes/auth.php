@@ -1,11 +1,18 @@
 <?php
 
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Auth\SetupAdministratorController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
+    Route::get('/setup', [SetupAdministratorController::class, 'create'])->name('setup');
+    Route::post('/setup', [SetupAdministratorController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('setup.store');
+
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])
         ->middleware('throttle:10,1')
@@ -22,6 +29,9 @@ Route::middleware('guest')->group(function (): void {
         ->name('password.update');
 });
 
-Route::post('/logout', [LoginController::class, 'destroy'])
-    ->middleware('auth')
-    ->name('logout');
+Route::middleware('auth')->group(function (): void {
+    Route::get('/password/change', [ForcePasswordChangeController::class, 'create'])->name('password.force');
+    Route::post('/password/change', [ForcePasswordChangeController::class, 'store'])->name('password.force.store');
+
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+});

@@ -36,6 +36,7 @@ test('system administrator can create a user', function () {
     $this->assertDatabaseHas('users', [
         'email' => 'new.rep@example.com',
         'role_id' => $role->id,
+        'must_change_password' => true,
     ]);
 });
 

@@ -58,6 +58,10 @@ class LoginController extends Controller
         $authenticated = Auth::user();
         $authenticated->clearLoginFailures();
 
+        if ($authenticated->must_change_password && ! $authenticated->mfa_enabled) {
+            return redirect()->route('password.force');
+        }
+
         if ($authenticated->mfa_enabled) {
             Auth::logout();
             $request->session()->invalidate();

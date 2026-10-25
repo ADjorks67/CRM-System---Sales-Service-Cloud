@@ -53,6 +53,7 @@ class UserController extends Controller
         $data['is_active'] = $request->boolean('is_active', true);
 
         $user = User::query()->create($data);
+        $user->forceFill(['must_change_password' => true])->save();
         $this->passwordHistory->store($user, $plainPassword);
 
         return redirect()

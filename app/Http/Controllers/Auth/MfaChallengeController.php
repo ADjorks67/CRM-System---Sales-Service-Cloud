@@ -52,6 +52,10 @@ class MfaChallengeController extends Controller
         Auth::login($user, $remember);
         $request->session()->regenerate();
 
+        if ($user->must_change_password) {
+            return redirect()->route('password.force');
+        }
+
         return redirect()->intended(route('welcome'));
     }
 

@@ -26,6 +26,7 @@ class UserFactory extends Factory
             'password' => static::$password ??= 'Password1!',
             'remember_token' => Str::random(10),
             'is_active' => true,
+            'must_change_password' => false,
             'failed_login_attempts' => 0,
             'locked_until' => null,
             'role_id' => null,
