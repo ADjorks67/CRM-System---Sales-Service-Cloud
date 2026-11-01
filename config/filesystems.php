@@ -6,11 +6,6 @@ return [
     |--------------------------------------------------------------------------
     | Default Filesystem Disk
     |--------------------------------------------------------------------------
-    |
-    | Here you may specify the default filesystem disk that should be used
-    | by the framework. The "local" disk, as well as a variety of cloud
-    | based disks are available to your application for file storage.
-    |
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
@@ -19,13 +14,6 @@ return [
     |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
-    |
-    | Below you may configure as many filesystem disks as necessary, and you
-    | may even configure multiple disks for the same driver. Examples for
-    | most supported storage drivers are configured here for reference.
-    |
-    | Supported drivers: "local", "ftp", "sftp", "s3"
-    |
     */
 
     'disks' => [
@@ -45,6 +33,36 @@ return [
             'throw' => false,
             'report' => false,
         ],
+
+        /*
+         * Private Relata artwork / proofs (never publicly linked).
+         * Dev: local disk under storage/app/tenant-files.
+         * Production: set TENANT_FILES_DRIVER=s3 and R2/B2-compatible endpoint env vars.
+         */
+        'tenant_files' => env('TENANT_FILES_DRIVER', 'local') === 's3'
+            ? [
+                'driver' => 's3',
+                'key' => env('TENANT_FILES_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+                'secret' => env('TENANT_FILES_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+                'region' => env('TENANT_FILES_REGION', env('AWS_DEFAULT_REGION', 'auto')),
+                'bucket' => env('TENANT_FILES_BUCKET', env('AWS_BUCKET')),
+                'url' => env('TENANT_FILES_URL', env('AWS_URL')),
+                'endpoint' => env('TENANT_FILES_ENDPOINT', env('AWS_ENDPOINT')),
+                'use_path_style_endpoint' => filter_var(
+                    env('TENANT_FILES_USE_PATH_STYLE', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
+                    FILTER_VALIDATE_BOOL
+                ),
+                'visibility' => 'private',
+                'throw' => false,
+                'report' => false,
+            ]
+            : [
+                'driver' => 'local',
+                'root' => storage_path('app/tenant-files'),
+                'visibility' => 'private',
+                'throw' => false,
+                'report' => false,
+            ],
 
         'public' => [
             'driver' => 'local',
@@ -69,17 +87,6 @@ return [
         ],
 
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Symbolic Links
-    |--------------------------------------------------------------------------
-    |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
-    |
-    */
 
     'links' => [
         public_path('storage') => storage_path('app/public'),

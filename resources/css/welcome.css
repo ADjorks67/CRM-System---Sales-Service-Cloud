@@ -61,6 +61,13 @@ p {
     min-height: 4rem;
 }
 
+.header-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
 .brand {
     display: inline-flex;
     align-items: center;

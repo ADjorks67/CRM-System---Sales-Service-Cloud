@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\AttachmentScanner;
+use App\Contracts\PaymentGateway;
 use App\Enums\RoleSlug;
 use App\Models\Account;
 use App\Models\Attachment;
@@ -14,6 +15,8 @@ use App\Models\Opportunity;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\EicarAttachmentScanner;
+use App\Services\Payments\ManualPaymentGateway;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -26,7 +29,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(TenantContext::class);
         $this->app->bind(AttachmentScanner::class, EicarAttachmentScanner::class);
+        $this->app->bind(PaymentGateway::class, ManualPaymentGateway::class);
     }
 
     public function boot(): void

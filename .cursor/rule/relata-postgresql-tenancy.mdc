@@ -1,0 +1,26 @@
+---
+description: PostgreSQL and multi-tenant isolation rules for Relata
+globs:
+  - "database/**/*.php"
+  - "app/Models/**/*.php"
+  - "app/Scopes/**/*.php"
+  - "app/Support/Tenancy/**/*.php"
+  - "app/Jobs/**/*.php"
+  - "tests/**/*.php"
+alwaysApply: false
+---
+# POSTGRESQL AND MULTI-TENANCY
+
+- Database target: **PostgreSQL** (UTF-8). Do not introduce MySQL-specific SQL, engines, or drivers.
+- One shared database; every tenant-owned row carries `tenant_id` (FK to companies).
+- Application-level `TenantScope` and PostgreSQL RLS are **separate** protections. Neither replaces the other.
+- Never trust a client-submitted `tenant_id`. Resolve the tenant from authenticated server context (user’s company) or, for public flows, a validated shop slug/token — then verify every resource belongs to that tenant.
+- Global scope ordinary queries; set `tenant_id` server-side on create. Jobs must establish and clear tenant context.
+- Do not apply tenant scope to global entities (plan definitions, platform roles catalogue).
+- Cross-tenant admin access must be explicit, audited, and rare.
+- Never silently use `withoutGlobalScopes()` without a documented reason in the same change.
+- Tests must prove tenant A cannot read/update/delete tenant B’s records, files, or tracking links.
+- Money: `decimal(15,2)` in GHS. Prefer portable Eloquent over raw SQL.
+---
+# RLS STATUS
+Document whether RLS policies are enabled and verified. Do not claim RLS is active until policies, session context (`SET`), non-bypass roles, pooling safety, and tests are proven.

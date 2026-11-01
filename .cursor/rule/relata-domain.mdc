@@ -1,0 +1,32 @@
+---
+description: Relata printing-shop CRM domain rules — apply when touching Relata modules
+globs:
+  - "app/**/*.php"
+  - "resources/views/**/*.blade.php"
+  - "tests/**/*.php"
+alwaysApply: false
+---
+# RELATA DOMAIN
+
+Relata is a multi-tenant CRM SaaS for printing shops and graphic designers in Ghana (GHS, Africa/Accra, phones +233). Source of truth: `docs/Relata_Product_Specification.md`.
+
+## Core domain
+- Tenants (companies/shops), branches, users and permissions.
+- Customers and order history (recognised by normalised phone).
+- Printing orders, specifications, artwork files, proofs/approvals/revisions.
+- Quotations and price confirmation (Starter: typed final price; Growth: formal quotes).
+- Payments and balances (cash, Mobile Money, manual methods on Starter).
+- Order statuses, requested vs shop-confirmed deadlines, reminders, activities.
+- Subscription plans and feature entitlements.
+
+## Non-negotiable product rules
+- Customers submit and track orders **without accounts**.
+- Payment status is separate from production/order status.
+- Customer-requested deadline ≠ shop-confirmed deadline.
+- Relata never holds shop money; Starter payments are recorded manually.
+- Starter stays simple: no enterprise role hierarchy, inventory, AI, or paid messaging.
+- Do not rename legacy Sales Cloud tables into Relata; use purpose-built models.
+
+## Language and UX
+- Plain English on public forms; explain print terms with helper text.
+- No fabricated testimonials, customer counts, or unverified business claims.

@@ -1,0 +1,19 @@
+---
+description: Blade + HTML + CSS + vanilla JS frontend rules for Relata
+globs:
+  - "resources/views/**/*.blade.php"
+  - "resources/js/**/*.js"
+  - "resources/css/**/*.css"
+alwaysApply: false
+---
+# BLADE AND VANILLA JAVASCRIPT
+
+- Frontend: Laravel Blade, semantic HTML, CSS, vanilla JavaScript only.
+- Forbidden: Vue, React, Inertia, Livewire as an SPA, or other SPA frameworks.
+- Prefer reusable Blade components; use the existing Vite pipeline.
+- Forms: `@csrf`, `@method`, `old()`, `@error`, server-side validation, required markers.
+- Escape with `{{ }}`; `{!! !!}` only for trusted/sanitized content.
+- Responsive from 320px; tap targets ≥ 44px; visible focus; contrast ≥ 4.5:1.
+- Colours and spacing only via `resources/css/tokens.css` variables (dark/gold Relata palette). Primary brand colour must not be blue.
+- AJAX via `fetch()` with CSRF header; no unnecessary frontend packages.
+- Public customer flows must stay light for slow phones (progress for uploads, lazy images).

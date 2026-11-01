@@ -1,11 +1,12 @@
 ---
-description: PostgreSQL schema and data-integrity rules from SRS sections 3.2 and 7
+description: Legacy Sales Cloud PostgreSQL notes — prefer relata-postgresql-tenancy.mdc for Relata
 globs:
   - "database/**/*.php"
   - "app/Models/**/*.php"
 alwaysApply: false
 ---
 # POSTGRESQL DATA RULES
+> Relata tenancy + PostgreSQL rules: `relata-postgresql-tenancy.mdc`.
 - Use PostgreSQL with UTF-8 encoding. Migration names: `create_{table}_table`, `add_{col}_to_{table}_table`.
 - Money = `decimal(15,2)`; percentages = `unsignedTinyInteger` / smallint (0-100); booleans = `boolean`; long text = `text`.
 - Column lengths follow SRS 7.1 (e.g. last_name 80, first_name 40, company 255, opportunity name 120).
