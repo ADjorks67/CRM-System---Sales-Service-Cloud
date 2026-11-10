@@ -3,25 +3,24 @@
 namespace App\Services\Orders;
 
 use App\Enums\PrintOrderStatus;
+use App\Models\BlockedPhone;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
-use App\Models\OrderFile;
 use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
 use App\Support\Phone;
-use App\Support\Storage\TenantFilePath;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PublicOrderService
 {
     public function __construct(
         private readonly TenantContext $tenants,
-        private readonly TenantFilePath $paths,
+        private readonly OrderArtworkService $artwork,
     ) {}
 
     /**
@@ -34,6 +33,15 @@ class PublicOrderService
             return DB::transaction(function () use ($shop, $data, $files): PrintOrder {
                 $branch = $this->resolveBranch($shop, $data['branch_id'] ?? null);
                 $phoneNormalized = Phone::normalizeGhana((string) $data['phone']);
+
+                if (BlockedPhone::query()
+                    ->where('tenant_id', $shop->id)
+                    ->where('phone_normalized', $phoneNormalized)
+                    ->exists()) {
+                    throw ValidationException::withMessages([
+                        'phone' => 'This phone number cannot place orders with this shop.',
+                    ]);
+                }
 
                 $customer = Customer::query()->firstOrCreate(
                     [
@@ -64,6 +72,7 @@ class PublicOrderService
                     'quantity' => (int) ($data['quantity'] ?? 1),
                     'specifications' => $data['specifications'] ?? null,
                     'instructions' => $data['instructions'] ?? null,
+                    'fulfillment_preference' => $data['fulfillment_preference'] ?? 'collect',
                     'requested_deadline_at' => $data['requested_deadline_at'] ?? null,
                     'currency' => 'GHS',
                     'payment_status' => 'unpaid',
@@ -79,34 +88,7 @@ class PublicOrderService
                     'note' => 'Public order submitted',
                 ]);
 
-                foreach ($files as $upload) {
-                    if (! $upload instanceof UploadedFile) {
-                        continue;
-                    }
-
-                    $file = OrderFile::query()->create([
-                        'tenant_id' => $shop->id,
-                        'print_order_id' => $order->id,
-                        'disk' => 'tenant_files',
-                        'path' => 'pending',
-                        'original_name' => $upload->getClientOriginalName(),
-                        'mime_type' => $upload->getClientMimeType(),
-                        'size_bytes' => $upload->getSize() ?: 0,
-                        'kind' => 'artwork',
-                    ]);
-
-                    $path = $this->paths->forOrderFile($shop, $order, $file->id);
-                    $extension = $upload->getClientOriginalExtension();
-                    $stored = $path.($extension ? '.'.$extension : '');
-
-                    Storage::disk('tenant_files')->putFileAs(
-                        dirname($stored),
-                        $upload,
-                        basename($stored),
-                    );
-
-                    $file->forceFill(['path' => $stored])->save();
-                }
+                $this->artwork->attachMany($shop, $order, $files, 'customer');
 
                 return $order->fresh(['customer', 'branch', 'files']) ?? $order;
             });

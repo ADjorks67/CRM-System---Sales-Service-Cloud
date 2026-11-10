@@ -118,27 +118,159 @@
         min-height: 44px;
         width: 100%;
         border-radius: 8px;
-        border: 2px solid var(--border);
+        border: 1px solid var(--input-border, var(--border));
         background-color: var(--input);
         padding: 0 0.75rem;
         font-size: 0.875rem;
         color: var(--text);
         box-shadow: none;
+        transition: border-color 0.2s ease;
     }
 
     .crm-input:hover {
-        border-color: var(--accent);
+        border-color: var(--input-border, var(--border));
     }
 
-    .crm-input:focus {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
+    .crm-input:focus,
+    .crm-input:focus-visible {
+        outline: none;
+        outline-offset: 0;
         border-color: var(--accent);
+        box-shadow: none;
+    }
+
+    .crm-input.border-error:focus,
+    .crm-input.border-error:focus-visible {
+        border-color: var(--danger);
     }
 
     .crm-input::placeholder {
         color: var(--placeholder);
         opacity: 1;
+    }
+
+    .form-section {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        padding: 1.25rem;
+    }
+
+    .form-section--accent {
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+
+    .form-section__header {
+        margin-bottom: 1rem;
+    }
+
+    .form-section__header h2 {
+        font-size: 0.95rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+    }
+
+    .form-section__header p {
+        margin-top: 0.35rem;
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 0.35rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text);
+    }
+
+    .form-label .req {
+        color: var(--danger);
+    }
+
+    .form-label .opt {
+        font-weight: 400;
+        color: var(--text-muted);
+    }
+
+    .form-help {
+        margin-top: 0.35rem;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    .form-error {
+        margin-top: 0.35rem;
+        font-size: 0.8125rem;
+        color: var(--danger);
+    }
+
+    .file-dropzone {
+        min-height: 9rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed var(--border);
+        border-radius: var(--radius-md);
+        background: var(--navy, var(--bg));
+        padding: 1.25rem;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .file-dropzone:hover,
+    .file-dropzone:focus-visible,
+    .file-dropzone.is-dragging {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 8%, var(--navy, var(--bg)));
+    }
+
+    .file-chip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--navy, var(--bg));
+        padding: 0.75rem 0.9rem;
+        font-size: 0.875rem;
+    }
+
+    .payment-summary {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    @media (min-width: 768px) {
+        .payment-summary {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+
+    .payment-summary__item {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--navy, var(--bg));
+        padding: 0.75rem;
+    }
+
+    .payment-summary__item dt {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+    }
+
+    .payment-summary__item dd {
+        margin-top: 0.35rem;
+        font-size: 1rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 
     .crm-search {

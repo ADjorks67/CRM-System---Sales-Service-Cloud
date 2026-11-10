@@ -335,7 +335,7 @@ Audit the repository before changing code. The mapping is conceptual and does no
 
 ## 16. Public pages and design
 
-Reference designs are on the design canvas. Dark background (#0b0c0c), surface (#191a1b), gold (#e6c85c), cream text (#fffdf7); the exact values live in design tokens.
+Reference designs are on the design canvas. Dark (default): background `#0B0C0C`, surface `#191A1B`, cream text `#FFFDF7`, muted `#9E9E9E`, gold `#E6C85C`, borders `#2C2E30`. Light: chalk `#FDFDFB`, stone cards `#F4F3EE`, midnight text `#1C1D1F`, muted `#60646C`, matte gold `#D1B03B`, borders `#E2E0D5`. Exact values live in `resources/css/tokens.css`.
 
 - **Welcome page:** header navigation (Features, How it works, Pricing, About, Log in, Create your shop); hero with a drawn illustration; eight feature cards; four "get started" steps; pricing (Starter GH₵60 founding price, extra branch GH₵30, Growth "from GH₵250, to be confirmed"); About; closing call to action; footer links to Privacy Notice, Terms and Contact. Real printing-shop photos can replace the drawn illustration later, compressed (WebP) and lazy-loaded for slow phones.
 - **Login:** email or phone, password, keep me logged in, forgot password, link to create a shop. Throttled, generic error messages.

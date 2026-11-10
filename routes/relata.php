@@ -1,13 +1,51 @@
 <?php
 
 use App\Http\Controllers\Api\TodayDashboardPollController;
+use App\Http\Controllers\Auth\AcceptStaffInvitationController;
 use App\Http\Controllers\Auth\ShopRegistrationController;
+use App\Http\Controllers\Billing\AddOnBillingController;
+use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Branches\BranchController;
+use App\Http\Controllers\Customers\CustomerController;
+use App\Http\Controllers\Growth\DepositOverrideController;
+use App\Http\Controllers\Growth\GrowthDashboardController;
+use App\Http\Controllers\Growth\InvoiceController;
+use App\Http\Controllers\Growth\OrderAssignmentController;
+use App\Http\Controllers\Growth\PaystackWebhookController;
+use App\Http\Controllers\Growth\QuotationController;
+use App\Http\Controllers\Growth\SavedReportController;
+use App\Http\Controllers\Insights\InsightsController;
+use App\Http\Controllers\Orders\ManualOrderController;
+use App\Http\Controllers\Orders\OrderArtworkController;
+use App\Http\Controllers\Orders\OrderController;
+use App\Http\Controllers\Orders\OrderFileDownloadController;
+use App\Http\Controllers\Orders\OrderPaymentController;
+use App\Http\Controllers\Orders\RegenerateTrackingTokenController;
+use App\Http\Controllers\Orders\RevokeTrackingTokenController;
+use App\Http\Controllers\Platform\PlatformCompanyController;
+use App\Http\Controllers\PriceList\PriceListController;
+use App\Http\Controllers\Privacy\PrivacyController;
+use App\Http\Controllers\Proofs\OrderProofController;
 use App\Http\Controllers\Public\OrderTrackingController;
+use App\Http\Controllers\Public\OrderTrackingLookupController;
 use App\Http\Controllers\Public\PublicOrderController;
+use App\Http\Controllers\Public\PublicPaymentClaimController;
+use App\Http\Controllers\Public\PublicProofResponseController;
 use App\Http\Controllers\Setup\ShopSetupWizardController;
+use App\Http\Controllers\Shop\ShopSettingsController;
+use App\Http\Controllers\Team\StaffInvitationController;
 use App\Http\Controllers\TodayDashboardController;
-use App\Http\Middleware\SetTenantContext;
+use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsureShopOwner;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/privacy', [PrivacyController::class, 'privacy'])->name('legal.privacy');
+Route::get('/terms', [PrivacyController::class, 'terms'])->name('legal.terms');
+Route::get('/data-requests', [PrivacyController::class, 'dataRequests'])->name('legal.data-requests');
+
+Route::post('/webhooks/paystack', PaystackWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.paystack');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/register-shop', [ShopRegistrationController::class, 'create'])->name('register.shop');
@@ -16,21 +54,152 @@ Route::middleware('guest')->group(function (): void {
         ->name('register.shop.store');
 });
 
+Route::get('/invitations/{token}', [AcceptStaffInvitationController::class, 'create'])
+    ->middleware('throttle:30,1')
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('invitations.accept');
+Route::post('/invitations/{token}', [AcceptStaffInvitationController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('invitations.accept.store');
+
 Route::prefix('order/{shop}')->name('public.orders.')->group(function (): void {
     Route::get('/', [PublicOrderController::class, 'create'])->name('create');
     Route::post('/', [PublicOrderController::class, 'store'])
         ->middleware('throttle:20,1')
         ->name('store');
     Route::get('/confirmation/{token}', [PublicOrderController::class, 'confirmation'])->name('confirmation');
+    Route::get('/track', [OrderTrackingLookupController::class, 'create'])->name('track.lookup');
+    Route::post('/track', [OrderTrackingLookupController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('track.lookup.store');
     Route::get('/track/{token}', [OrderTrackingController::class, 'show'])->name('track');
+    Route::post('/track/{token}/payments', [PublicPaymentClaimController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('payments.claim');
+    Route::post('/track/{token}/proofs/{proof}', [PublicProofResponseController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('proofs.respond')
+        ->whereNumber('proof');
 });
 
-Route::middleware(['auth', SetTenantContext::class])->group(function (): void {
-    Route::get('/today', TodayDashboardController::class)->name('today');
-    Route::get('/api/today/poll', TodayDashboardPollController::class)
-        ->middleware('throttle:30,1')
-        ->name('today.poll');
-
+Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/setup/wizard', [ShopSetupWizardController::class, 'edit'])->name('setup.wizard');
     Route::post('/setup/wizard', [ShopSetupWizardController::class, 'update'])->name('setup.wizard.update');
+
+    Route::middleware(EnsureShopOwner::class)->prefix('billing')->name('billing.')->group(function (): void {
+        Route::get('/', [BillingController::class, 'index'])->name('index');
+        Route::post('/checkout', [BillingController::class, 'checkout'])
+            ->middleware('throttle:10,1')
+            ->name('checkout');
+        Route::get('/callback', [BillingController::class, 'callback'])->name('callback');
+        Route::get('/pending', [BillingController::class, 'pending'])->name('pending');
+        Route::get('/success', [BillingController::class, 'success'])->name('success');
+    });
+
+    Route::middleware(['subscription.active'])->group(function (): void {
+        Route::get('/today', TodayDashboardController::class)->name('today');
+        Route::get('/api/today/poll', TodayDashboardPollController::class)
+            ->middleware('throttle:30,1')
+            ->name('today.poll');
+
+        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders/manual/create', [ManualOrderController::class, 'create'])->name('orders.manual.create');
+        Route::post('/orders/manual', [ManualOrderController::class, 'store'])->name('orders.manual.store');
+        Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::put('/orders/{order}/details', [OrderController::class, 'updateDetails'])->name('orders.details.update');
+        Route::post('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('/orders/{order}/confirm-deadline', [OrderController::class, 'confirmDeadline'])->name('orders.confirm-deadline');
+        Route::post('/orders/{order}/confirm-price', [OrderController::class, 'confirmPrice'])->name('orders.confirm-price');
+        Route::post('/orders/{order}/payments', [OrderPaymentController::class, 'store'])->name('orders.payments.store');
+        Route::post('/orders/{order}/payments/{payment}/confirm', [OrderPaymentController::class, 'confirm'])->name('orders.payments.confirm');
+        Route::post('/orders/{order}/payments/{payment}/reject', [OrderPaymentController::class, 'reject'])->name('orders.payments.reject');
+        Route::get('/orders/{order}/files/{file}', OrderFileDownloadController::class)->name('orders.files.download');
+        Route::post('/orders/{order}/files', [OrderArtworkController::class, 'store'])->name('orders.files.store');
+        Route::post('/orders/{order}/tracking/regenerate', RegenerateTrackingTokenController::class)->name('orders.tracking.regenerate');
+        Route::post('/orders/{order}/tracking/revoke', RevokeTrackingTokenController::class)->name('orders.tracking.revoke');
+        Route::post('/orders/{order}/proofs', [OrderProofController::class, 'store'])->name('orders.proofs.store');
+        Route::post('/orders/{order}/proofs/{proof}/respond', [OrderProofController::class, 'respond'])
+            ->name('orders.proofs.respond')
+            ->whereNumber('proof');
+
+        Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::post('/customers/{customer}/order-again', [CustomerController::class, 'orderAgain'])->name('customers.order-again');
+        Route::post('/customers/merge', [CustomerController::class, 'merge'])->name('customers.merge');
+
+        Route::middleware(EnsureShopOwner::class)->group(function (): void {
+            Route::get('/insights', [InsightsController::class, 'index'])->name('insights.index');
+            Route::get('/insights/weekly', [InsightsController::class, 'weekly'])->name('insights.weekly');
+
+            Route::resource('branches', BranchController::class)->except(['show']);
+            Route::get('/branches/{branch}/confirm-payment', [BranchController::class, 'showConfirmPayment'])
+                ->name('branches.confirm-payment.show');
+            Route::post('/branches/{branch}/confirm-payment', [BranchController::class, 'confirmPayment'])
+                ->middleware('throttle:10,1')
+                ->name('branches.confirm-payment');
+            Route::get('/billing/addon/callback', [AddOnBillingController::class, 'callback'])
+                ->name('billing.addon.callback');
+
+            Route::get('/shop/settings', [ShopSettingsController::class, 'edit'])->name('shop.settings.edit');
+            Route::put('/shop/settings', [ShopSettingsController::class, 'update'])->name('shop.settings.update');
+
+            Route::get('/price-list', [PriceListController::class, 'edit'])->name('price-list.edit');
+            Route::post('/price-list', [PriceListController::class, 'store'])->name('price-list.store');
+            Route::delete('/price-list/{item}', [PriceListController::class, 'destroy'])->name('price-list.destroy');
+        });
+
+        Route::prefix('team')->name('team.')->group(function (): void {
+            Route::get('/', [StaffInvitationController::class, 'index'])->name('index');
+            Route::post('/invitations', [StaffInvitationController::class, 'store'])
+                ->middleware('throttle:20,1')
+                ->name('invitations.store');
+            Route::post('/invitations/{invitation}/resend', [StaffInvitationController::class, 'resend'])
+                ->middleware('throttle:10,1')
+                ->name('invitations.resend');
+            Route::delete('/invitations/{invitation}', [StaffInvitationController::class, 'destroy'])
+                ->name('invitations.destroy');
+            Route::post('/assignments/{assignment}/pay', [StaffInvitationController::class, 'payAssignment'])
+                ->middleware(['throttle:10,1', EnsureShopOwner::class])
+                ->name('assignments.pay');
+            Route::post('/assignments/{assignment}/deactivate', [StaffInvitationController::class, 'deactivateAssignment'])
+                ->middleware('throttle:20,1')
+                ->name('assignments.deactivate');
+        });
+
+        Route::middleware('plan:growth')->group(function (): void {
+            Route::get('/growth/dashboard', [GrowthDashboardController::class, 'owner'])->name('growth.dashboard');
+            Route::get('/growth/branch', [GrowthDashboardController::class, 'branch'])->name('growth.branch');
+            Route::get('/growth/design', [GrowthDashboardController::class, 'design'])->name('growth.design');
+            Route::get('/growth/production', [GrowthDashboardController::class, 'production'])->name('growth.production');
+            Route::get('/growth/cashier', [GrowthDashboardController::class, 'cashier'])->name('growth.cashier');
+            Route::get('/growth/exports/orders.csv', [GrowthDashboardController::class, 'exportOrders'])->name('growth.exports.orders');
+
+            Route::post('/growth/report-presets', [SavedReportController::class, 'store'])->name('growth.report-presets.store');
+            Route::delete('/growth/report-presets/{shopReportPreset}', [SavedReportController::class, 'destroy'])->name('growth.report-presets.destroy');
+
+            Route::get('/quotations', [QuotationController::class, 'index'])->name('quotations.index');
+            Route::get('/quotations/create', [QuotationController::class, 'create'])->name('quotations.create');
+            Route::post('/quotations', [QuotationController::class, 'store'])->name('quotations.store');
+            Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
+            Route::get('/quotations/{quotation}/print', [QuotationController::class, 'print'])->name('quotations.print');
+            Route::post('/quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
+            Route::post('/quotations/{quotation}/accept', [QuotationController::class, 'accept'])->name('quotations.accept');
+
+            Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+            Route::post('/invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+            Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+            Route::get('/invoices/{invoice}/print', [InvoiceController::class, 'print'])->name('invoices.print');
+
+            Route::post('/orders/{order}/assign', OrderAssignmentController::class)->name('orders.assign');
+            Route::post('/orders/{order}/deposit-override', DepositOverrideController::class)->name('orders.deposit-override');
+            Route::post('/growth/proofs/export.csv', [GrowthDashboardController::class, 'exportProofs'])->name('growth.exports.proofs');
+        });
+    });
+});
+
+Route::middleware(['auth', EnsurePlatformAdmin::class])->prefix('platform')->name('platform.')->group(function (): void {
+    Route::get('/companies', [PlatformCompanyController::class, 'index'])->name('companies.index');
+    Route::post('/companies/{company}/suspend', [PlatformCompanyController::class, 'suspend'])->name('companies.suspend');
+    Route::post('/companies/{company}/reactivate', [PlatformCompanyController::class, 'reactivate'])->name('companies.reactivate');
 });

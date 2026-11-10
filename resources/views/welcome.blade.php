@@ -1,15 +1,74 @@
 @php
-    $primaryLabel = 'Create your shop';
-    $primaryUrl = route('register.shop');
+    $registerUrl = route('register.shop');
+    $loginUrl = route('login');
+    $contactEmail = config('relata.contact_email');
     $features = [
-        ['Orders', 'Public order link', 'Customers scan a QR or open your link. No customer accounts.', 'funnel'],
-        ['Files', 'Artwork in one place', 'Keep every file with the order — private storage, not WhatsApp chaos.', 'building'],
-        ['Deadlines', 'Requested vs confirmed', 'Customers request a time; you confirm the promise separately.', 'flag'],
-        ['Payments', 'Cash and MoMo', 'Record payments made to your shop. Relata never holds your money.', 'headset'],
-        ['Today', 'What needs attention', 'See due, overdue, waiting on customer, and ready for collection.', 'calendar'],
-        ['Customers', 'History by phone', 'Recognise return customers and their past jobs.', 'chart'],
-        ['Proofs', 'Approve before print', 'Share a proof; the customer approves or asks for changes.', 'search'],
-        ['Branches', 'One shop, clear link', 'Starter includes your main branch and a public order page.', 'shield'],
+        [
+            'title' => 'Customer Order Requests',
+            'body' => 'Customers submit printing requests through a shop-specific link or QR code without creating an account.',
+            'icon' => 'link',
+        ],
+        [
+            'title' => 'Customer Management',
+            'body' => 'Keep customer details, previous orders, and order history organised by phone and name.',
+            'icon' => 'users',
+        ],
+        [
+            'title' => 'Artwork and File Management',
+            'body' => 'Associate uploaded artwork and supporting files with the correct printing job while keeping files private.',
+            'icon' => 'file',
+        ],
+        [
+            'title' => 'Order Tracking',
+            'body' => 'Track each job from new request through production to completion with a clear status history.',
+            'icon' => 'track',
+        ],
+        [
+            'title' => 'Deadlines and Daily Planning',
+            'body' => 'See orders due today, upcoming deadlines, urgent jobs, and overdue work on the Today board.',
+            'icon' => 'calendar',
+        ],
+        [
+            'title' => 'Quotations and Payments',
+            'body' => 'Record agreed prices, deposits, cash or MoMo payments, and outstanding balances. Relata does not hold shop funds.',
+            'icon' => 'payment',
+        ],
+        [
+            'title' => 'Design Approval',
+            'body' => 'Upload artwork proofs for customer approval on the tracking page and keep track of revision responses.',
+            'icon' => 'proof',
+        ],
+        [
+            'title' => 'Collection and Business Reports',
+            'body' => 'Identify jobs ready for collection and review useful order and payment summaries for your shop.',
+            'icon' => 'report',
+        ],
+    ];
+    $steps = [
+        [
+            'title' => 'Set Up Your Shop',
+            'body' => 'Create your Relata account and enter your printing shop’s details, hours, and MoMo instructions.',
+            'image' => 'images/welcome/step-setup.jpg',
+            'alt' => 'Printing shop counter ready for digital order setup',
+        ],
+        [
+            'title' => 'Share Your Order Link',
+            'body' => 'Display your QR code or share your shop’s order link so customers can submit printing requests.',
+            'image' => 'images/welcome/step-share-link.jpg',
+            'alt' => 'Customer scanning a QR code to place a print order',
+        ],
+        [
+            'title' => 'Manage Every Job',
+            'body' => 'Review requests, confirm prices, organise artwork, manage deadlines, and track production.',
+            'image' => 'images/welcome/step-manage.jpg',
+            'alt' => 'Print operator reviewing artwork and job details',
+        ],
+        [
+            'title' => 'Complete and Collect',
+            'body' => 'Record payments, mark jobs ready for collection, and keep customer order history in one place.',
+            'image' => 'images/welcome/step-collect.jpg',
+            'alt' => 'Finished printed materials ready for customer collection',
+        ],
     ];
 @endphp
 <!DOCTYPE html>
@@ -17,154 +76,269 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config('app.name', 'Relata') }} — CRM for printing shops</title>
+    <title>{{ config('app.name', 'Relata') }} — CRM for printing shops in Ghana</title>
+    <meta name="description" content="Relata helps printing shops manage customers, orders, artwork, deadlines, payments, and collections in one place.">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/welcome.css', 'resources/js/welcome.js'])
 </head>
-<body>
-    <header class="site-header">
-        <div class="wrap">
-            <a class="brand" href="{{ route('welcome') }}" aria-label="Relata">
-                <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
-                    <rect width="64" height="64" rx="16" fill="var(--blue)"/>
-                    <path d="M20 22 L44 22 L32 46 Z" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
-                    <circle cx="20" cy="22" r="7" fill="var(--ink)"/>
-                    <circle cx="44" cy="22" r="7" fill="var(--welcome-cream)"/>
-                    <circle cx="32" cy="46" r="7" fill="var(--ink)"/>
-                </svg>
-                Relata
+<body class="welcome-page">
+    <a class="skip-link" href="#home">Skip to content</a>
+
+    <header class="site-header" data-welcome-header>
+        <div class="wrap header-inner">
+            <a class="brand" href="#home" aria-label="Relata home">
+                <x-logo size="sm" theme="dark" />
             </a>
-            <div class="header-actions">
-                <a class="btn btn-primary" href="{{ route('login') }}">Log in</a>
-                <a class="btn btn-primary" href="{{ $primaryUrl }}">{{ $primaryLabel }}</a>
-            </div>
+
+            <button
+                type="button"
+                class="nav-toggle"
+                data-nav-toggle
+                aria-controls="welcome-nav"
+                aria-expanded="false"
+            >
+                <span class="nav-toggle-bars" aria-hidden="true"></span>
+                <span class="visually-hidden">Menu</span>
+            </button>
+
+            <nav id="welcome-nav" class="site-nav" data-welcome-nav aria-label="Primary">
+                <ul class="nav-list">
+                    <li><a href="#home">Home</a></li>
+                    <li><a href="#about">About</a></li>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#how-it-works">How It Works</a></li>
+                    <li><a href="#pricing">Pricing</a></li>
+                    <li><a href="#contact">Contact</a></li>
+                </ul>
+                <div class="nav-actions">
+                    <a class="btn btn-ghost" href="{{ $loginUrl }}">Login</a>
+                    <a class="btn btn-primary" href="{{ $registerUrl }}">Get Started</a>
+                </div>
+            </nav>
         </div>
     </header>
 
     <main>
-        <section class="hero" aria-labelledby="welcome-heading">
+        <section id="home" class="hero section-anchor" aria-labelledby="welcome-heading">
             <div class="wrap hero-grid">
-                <div>
+                <div class="hero-copy">
                     <p class="eyebrow">Printing shops · Ghana</p>
-                    <h1 id="welcome-heading">Welcome to Relata</h1>
-                    <p class="lead">Every print job has a clear customer, file, status, deadline and payment position — without scattered WhatsApp threads.</p>
-                    <p class="helper">Built for photocopy shops, flyer printers, and designers who take orders on the phone or at the counter.</p>
+                    <h1 id="welcome-heading">Every Printing Order. Every Customer. Everything in One Place.</h1>
+                    <p class="lead">Relata helps printing shops manage customer requests, artwork, quotations, deadlines, payments, and collections from one organised workspace. Spend less time searching through WhatsApp messages and more time getting printing jobs completed.</p>
                     <div class="hero-actions">
-                        <a class="btn btn-primary" href="{{ $primaryUrl }}">Create your shop</a>
-                        <a class="btn" href="#how">See how it works</a>
+                        <a class="btn btn-primary" href="{{ $registerUrl }}">Get Started Now</a>
+                        <a class="btn btn-secondary" href="#features">Explore Features</a>
                     </div>
                 </div>
-                <aside class="mock" aria-label="Today preview">
-                    <div class="mock-stats">
-                        <div><strong>00</strong><span>Due today</span></div>
-                        <div><strong>00</strong><span>Overdue</span></div>
-                        <div><strong>00</strong><span>Ready</span></div>
-                    </div>
-                    <p class="caption">Today</p>
-                    <div class="funnel" aria-hidden="true">
-                        <div class="funnel-row"><span>New requests</span><i class="bar bar-1"></i></div>
-                        <div class="funnel-row"><span>In production</span><i class="bar bar-2"></i></div>
-                        <div class="funnel-row"><span>Ready</span><i class="bar bar-3"></i></div>
-                        <div class="funnel-row"><span>Collected</span><i class="bar bar-4"></i></div>
-                    </div>
-                    <p class="caption caption-spaced">Payment position</p>
-                    <div class="donut-block">
-                        <div class="donut-wrap">
-                            <svg class="donut" width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
-                                <g transform="rotate(-90 60 60)">
-                                    <circle cx="60" cy="60" r="51" fill="none" stroke="var(--accent)" stroke-width="18" stroke-dasharray="139.1 181.3" stroke-dashoffset="0" stroke-linecap="butt"/>
-                                    <circle cx="60" cy="60" r="51" fill="none" stroke="var(--sky)" stroke-width="18" stroke-dasharray="96.8 223.6" stroke-dashoffset="-145.1" stroke-linecap="butt"/>
-                                    <circle cx="60" cy="60" r="51" fill="none" stroke="var(--chart-2)" stroke-width="18" stroke-dasharray="66.5 253.9" stroke-dashoffset="-247.9" stroke-linecap="butt"/>
-                                </g>
-                            </svg>
-                            <ul class="donut-legend">
-                                <li><i class="swatch swatch-web"></i><span>Paid</span><span>00</span></li>
-                                <li><i class="swatch swatch-referral"></i><span>Partial</span><span>00</span></li>
-                                <li><i class="swatch swatch-social"></i><span>Unpaid</span><span>00</span></li>
-                            </ul>
+
+                <div class="hero-visual">
+                    <figure class="hero-photo">
+                        <img
+                            src="{{ asset('images/welcome/hero-print-shop.jpg') }}"
+                            alt="Modern printing shop with a large-format printer producing colourful posters"
+                            width="960"
+                            height="640"
+                        >
+                    </figure>
+                    <aside class="today-preview" aria-label="Illustrative Relata Today preview">
+                        <div class="preview-badge">Preview · illustrative only</div>
+                        <p class="preview-title">Today</p>
+                        <p class="preview-sub">What needs attention in your shop</p>
+                        <div class="preview-stats">
+                            <div><strong>0</strong><span>Due today</span></div>
+                            <div><strong>0</strong><span>Overdue</span></div>
+                            <div><strong>0</strong><span>Awaiting approval</span></div>
+                            <div><strong>0</strong><span>Ready for collection</span></div>
+                            <div><strong>GH₵ 0.00</strong><span>Outstanding balances</span></div>
                         </div>
-                    </div>
-                </aside>
-            </div>
-        </section>
-
-        <section class="trust" aria-label="What Relata covers">
-            <div class="wrap trust-grid">
-                <div class="fact">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3h18v4H3zM5 7v14h14V7"/><path d="M9 11h6M9 15h4"/></svg>
-                    <span>Orders without customer logins</span>
-                </div>
-                <div class="fact">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7z"/></svg>
-                    <span>Each shop’s data stays private</span>
-                </div>
-                <div class="fact">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6"/></svg>
-                    <span>Works on phone and desktop</span>
-                </div>
-                <div class="fact">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V5M8 19v-8M12 19V9M16 19v-5M20 19V7"/></svg>
-                    <span>Starter works without paid messaging</span>
+                        <ul class="preview-list">
+                            <li><span>New requests</span><span>Review &amp; confirm price</span></li>
+                            <li><span>In production</span><span>Track deadline</span></li>
+                            <li><span>Ready</span><span>Notify for collection</span></li>
+                        </ul>
+                    </aside>
                 </div>
             </div>
         </section>
 
-        <section id="how" class="section" aria-labelledby="how-heading">
+        <section id="about" class="section section-anchor" aria-labelledby="about-heading">
+            <div class="wrap about-grid">
+                <div>
+                    <p class="eyebrow">About Relata</p>
+                    <h2 id="about-heading">Built for the Way Printing Shops Work</h2>
+                    <p class="section-lead">Printing businesses often manage requests, artwork, customer details, prices, and deadlines across scattered WhatsApp conversations, phone calls, and handwritten notes. Relata brings that work into one shop workspace designed for Ghana’s print counters.</p>
+                    <ul class="check-list">
+                        <li>Who placed each order</li>
+                        <li>What the customer needs printed</li>
+                        <li>Which files belong to the job</li>
+                        <li>What price was agreed</li>
+                        <li>When the order is due</li>
+                        <li>Whether artwork has been approved</li>
+                        <li>Whether payment or collection is outstanding</li>
+                    </ul>
+                </div>
+                <figure class="about-photo">
+                    <img
+                        src="{{ asset('images/welcome/about-print-work.jpg') }}"
+                        alt="Printing professional checking flyers and business cards at a workshop table"
+                        width="720"
+                        height="540"
+                        loading="lazy"
+                    >
+                </figure>
+            </div>
+        </section>
+
+        <section id="features" class="section section-alt section-anchor" aria-labelledby="features-heading">
             <div class="wrap">
-                <h2 id="how-heading">How it works</h2>
-                <div class="steps">
-                    <article>
-                        <h3>1. Create your shop</h3>
-                        <p>Sign up, name your branch, and get a public order link.</p>
-                    </article>
-                    <article>
-                        <h3>2. Customers send jobs</h3>
-                        <p>They enter name, phone, job details and files — no account.</p>
-                    </article>
-                    <article>
-                        <h3>3. You confirm</h3>
-                        <p>Review the request, confirm price and pickup time, record payment.</p>
-                    </article>
-                    <article>
-                        <h3>4. Track to collection</h3>
-                        <p>Status stays clear until the job is ready and collected.</p>
-                    </article>
-                </div>
-            </div>
-        </section>
-
-        <section class="section section-alt" aria-labelledby="features-heading">
-            <div class="wrap">
-                <h2 id="features-heading">What you can do</h2>
-                <p class="section-lead">Practical tools for a busy print counter.</p>
+                <p class="eyebrow">Features</p>
+                <h2 id="features-heading">Everything your print counter needs to stay organised</h2>
+                <p class="section-lead">Practical tools for walk-ins, WhatsApp orders, and busy production days — without claiming integrations that are not live yet.</p>
                 <div class="feature-grid">
-                    @foreach ($features as [$eyebrow, $title, $body])
+                    @foreach ($features as $feature)
                         <article class="feature-card">
-                            <p class="eyebrow">{{ $eyebrow }}</p>
-                            <h3>{{ $title }}</h3>
-                            <p>{{ $body }}</p>
+                            <span class="feature-icon" aria-hidden="true">
+                                @include('welcome.partials.feature-icon', ['name' => $feature['icon']])
+                            </span>
+                            <h3>{{ $feature['title'] }}</h3>
+                            <p>{{ $feature['body'] }}</p>
                         </article>
                     @endforeach
                 </div>
             </div>
         </section>
 
-        <section class="section cta" aria-labelledby="cta-heading">
+        <section id="how-it-works" class="section section-anchor" aria-labelledby="how-heading">
             <div class="wrap">
-                <h2 id="cta-heading">Open Relata for your shop</h2>
-                <p>Create a shop account, finish the short setup, then share your order link with walk-ins and WhatsApp customers.</p>
-                <a class="btn btn-primary" href="{{ $primaryUrl }}">Create your shop</a>
-                <a class="btn" href="{{ route('login') }}">Log in</a>
+                <p class="eyebrow">How it works</p>
+                <h2 id="how-heading">From shop setup to collection in four steps</h2>
+                <div class="steps-grid">
+                    @foreach ($steps as $index => $step)
+                        <article class="step-card">
+                            <figure class="step-photo">
+                                <img
+                                    src="{{ asset($step['image']) }}"
+                                    alt="{{ $step['alt'] }}"
+                                    width="480"
+                                    height="320"
+                                    loading="lazy"
+                                >
+                            </figure>
+                            <p class="step-number">Step {{ $index + 1 }}</p>
+                            <h3>{{ $step['title'] }}</h3>
+                            <p>{{ $step['body'] }}</p>
+                        </article>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        <section id="pricing" class="section section-alt section-anchor" aria-labelledby="pricing-heading">
+            <div class="wrap">
+                <p class="eyebrow">Pricing</p>
+                <h2 id="pricing-heading">Simple plans for printing shops</h2>
+                <p class="section-lead">Starter pricing below is provisional while we finalise commercial terms. Creating a shop account does not charge a card today.</p>
+                <div class="pricing-grid">
+                    <article class="price-card price-card-featured">
+                        <p class="price-label">Starter</p>
+                        <p class="price-amount">GH₵ 60<span>/month</span></p>
+                        <p class="price-note">Provisional price · intended for small printing shops</p>
+                        <ul class="price-list">
+                            <li>1 branch and up to 2 assistants</li>
+                            <li>Extra branches GH₵30 per month, up to 2</li>
+                            <li>Customer order form and QR-ready order link</li>
+                            <li>Customer and order management</li>
+                            <li>Daily planner and deadline tracking</li>
+                            <li>Artwork and approval workflow</li>
+                            <li>Manual cash and MoMo payment records</li>
+                            <li>Owner Insights and basic reporting</li>
+                            <li>Prepared click-to-WhatsApp links (no paid messaging send)</li>
+                        </ul>
+                        <a class="btn btn-primary" href="{{ $registerUrl }}">Get Started</a>
+                    </article>
+                    <article class="price-card">
+                        <p class="price-label">Growth</p>
+                        <p class="price-amount">GH₵ 300<span>/month</span></p>
+                        <p class="price-note">For shops with more staff, branches and formal paperwork</p>
+                        <ul class="price-list">
+                            <li>Everything in Starter</li>
+                            <li>Up to 5 branches and up to 25 staff</li>
+                            <li>Branch manager, designer, production and cashier roles</li>
+                            <li>Job assignment and role dashboards</li>
+                            <li>Formal quotations and invoices (printable PDF)</li>
+                            <li>Shop-owned payment instructions (MoMo, bank, your Paystack link)</li>
+                            <li>Per-job-type deposit rules you control</li>
+                            <li>Controlled email notifications and CSV exports</li>
+                        </ul>
+                        <a class="btn btn-secondary" href="{{ $registerUrl }}">Get Started</a>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="get-started" class="section cta-band section-anchor" aria-labelledby="cta-heading">
+            <div class="wrap cta-inner">
+                <h2 id="cta-heading">Ready to Bring Your Printing Shop Together?</h2>
+                <p>Start organising customer requests, printing jobs, artwork, deadlines, and payments in one place.</p>
+                <a class="btn btn-primary" href="{{ $registerUrl }}">Get Started Now</a>
+            </div>
+        </section>
+
+        <section id="contact" class="section section-anchor" aria-labelledby="contact-heading">
+            <div class="wrap contact-grid">
+                <div>
+                    <p class="eyebrow">Contact</p>
+                    <h2 id="contact-heading">Talk to us about Relata for your shop</h2>
+                    <p class="section-lead">Printing-shop owners can enquire about Relata, Starter access, or Growth updates. We do not publish invented phone numbers or addresses here.</p>
+                </div>
+                <div class="contact-panel">
+                    @if (filled($contactEmail))
+                        <p>Email us at</p>
+                        <a class="contact-email" href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>
+                        <p class="helper">Tell us your shop name, city, and what you print most often.</p>
+                    @else
+                        <p class="config-note">Contact email is not configured yet. Set <code>RELATA_CONTACT_EMAIL</code> in the environment to show a real inbox on this page.</p>
+                        <a class="btn btn-secondary" href="{{ $registerUrl }}">Create your shop account</a>
+                    @endif
+                </div>
             </div>
         </section>
     </main>
 
     <footer class="site-footer">
-        <div class="wrap">
-            <p>Relata — customer relationship management for printing shops.</p>
+        <div class="wrap footer-grid">
+            <div>
+                <a class="brand brand-footer" href="#home" aria-label="Relata home">
+                    <x-logo size="sm" theme="dark" />
+                </a>
+                <p class="footer-blurb">Relata is a CRM for printing shops — customers, artwork, deadlines, payments, and collections in one organised workspace.</p>
+            </div>
+            <div>
+                <p class="footer-heading">Explore</p>
+                <ul class="footer-links">
+                    <li><a href="#about">About</a></li>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#how-it-works">How It Works</a></li>
+                    <li><a href="#pricing">Pricing</a></li>
+                    <li><a href="#contact">Contact</a></li>
+                </ul>
+            </div>
+            <div>
+                <p class="footer-heading">Account</p>
+                <ul class="footer-links">
+                    <li><a href="{{ $loginUrl }}">Login</a></li>
+                    <li><a href="{{ $registerUrl }}">Get Started</a></li>
+                    <li><a href="{{ route('legal.privacy') }}">Privacy</a></li>
+                    <li><a href="{{ route('legal.terms') }}">Terms</a></li>
+                    <li><a href="{{ route('legal.data-requests') }}">Data requests</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="wrap footer-bottom">
+            <p>&copy; {{ now()->year }} Relata. Built for printing shops in Ghana.</p>
         </div>
     </footer>
 </body>

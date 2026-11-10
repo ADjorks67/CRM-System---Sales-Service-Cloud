@@ -73,6 +73,13 @@
         border-color: var(--accent-hover);
     }
 
+    .btn-primary:active,
+    .crm-btn-primary:active,
+    .crm-btn-success:active {
+        background-color: var(--accent-pressed, var(--accent-hover));
+        border-color: var(--accent-pressed, var(--accent-hover));
+    }
+
     .btn-secondary,
     .crm-btn-secondary,
     .crm-btn-violet {

@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\RoleSlug;
+use App\Services\EmailVerificationCodeService;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,9 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['company_id', 'name', 'email', 'password', 'role_id', 'is_active', 'failed_login_attempts', 'locked_until', 'mfa_enabled', 'must_change_password'])]
+#[Fillable(['company_id', 'branch_id', 'name', 'email', 'password', 'role_id', 'is_active', 'failed_login_attempts', 'locked_until', 'mfa_enabled', 'must_change_password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -45,6 +47,11 @@ class User extends Authenticatable
         return $this->belongsTo(Company::class);
     }
 
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
@@ -72,9 +79,24 @@ class User extends Authenticatable
         return $this->role?->slug === $slug;
     }
 
+    public function isPlatformAdmin(): bool
+    {
+        return $this->company_id === null && $this->hasRole(RoleSlug::SystemAdministrator);
+    }
+
+    public function isShopOwner(): bool
+    {
+        return $this->company_id !== null && $this->hasRole(RoleSlug::ShopOwner);
+    }
+
+    public function isShopAssistant(): bool
+    {
+        return $this->company_id !== null && $this->hasRole(RoleSlug::ShopAssistant);
+    }
+
     public function hasPermission(string $permission): bool
     {
-        if ($this->hasRole(RoleSlug::SystemAdministrator)) {
+        if ($this->isPlatformAdmin() || $this->isShopOwner()) {
             return true;
         }
 
@@ -111,5 +133,10 @@ class User extends Authenticatable
             'failed_login_attempts' => 0,
             'locked_until' => null,
         ])->save();
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        app(EmailVerificationCodeService::class)->issue($this);
     }
 }

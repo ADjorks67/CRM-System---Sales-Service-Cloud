@@ -82,9 +82,10 @@ class AppServiceProvider extends ServiceProvider
             return $user->hasPermission($permission);
         });
 
-        // NFR-SEC-005: admin-only GDPR export / anonymize tools.
+        // Platform admins and Relata shop staff (Privacy and my data).
         Gate::define('manageGdpr', function (User $user): bool {
-            return $user->hasRole(RoleSlug::SystemAdministrator);
+            return $user->hasRole(RoleSlug::SystemAdministrator)
+                || $user->company_id !== null;
         });
     }
 }

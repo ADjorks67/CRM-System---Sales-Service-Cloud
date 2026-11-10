@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Http\Controllers\Shop;
+
+use App\Http\Controllers\Controller;
+use App\Models\BlockedPhone;
+use App\Services\Messaging\ControlledEmailService;
+use App\Support\Phone;
+use App\Support\RelataLabels;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Throwable;
+
+class ShopSettingsController extends Controller
+{
+    public function edit(): View
+    {
+        $company = auth()->user()->company;
+
+        return view('shop.settings', [
+            'company' => $company,
+            'settings' => $company->settings ?? [],
+            'blockedPhones' => BlockedPhone::query()->latest()->get(),
+            'jobTypes' => RelataLabels::jobTypes(),
+            'orderUrl' => $company->slug
+                ? route('public.orders.create', $company->slug)
+                : null,
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $company = auth()->user()->company;
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'orders_paused' => ['sometimes', 'boolean'],
+            'momo_network' => ['nullable', 'string', 'max:40'],
+            'momo_number' => ['nullable', 'string', 'max:40'],
+            'momo_account_name' => ['nullable', 'string', 'max:120'],
+            'bank_details' => ['nullable', 'string', 'max:2000'],
+            'paystack_payment_link' => ['nullable', 'url', 'max:500'],
+            'paystack_payment_label' => ['nullable', 'string', 'max:120'],
+            'accept_cash' => ['sometimes', 'boolean'],
+            'accept_momo' => ['sometimes', 'boolean'],
+            'accept_bank' => ['sometimes', 'boolean'],
+            'accept_paystack_link' => ['sometimes', 'boolean'],
+            'deposit_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'deposit_rules' => ['nullable', 'array'],
+            'deposit_rules.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'email_notifications_enabled' => ['sometimes', 'boolean'],
+            'send_test_email' => ['sometimes', 'boolean'],
+            'test_email' => ['nullable', 'email', 'max:255'],
+            'opening_hours' => ['nullable', 'string', 'max:2000'],
+            'block_phone' => ['nullable', 'string', 'max:40'],
+            'whatsapp_template' => ['nullable', 'string', 'max:1000'],
+            'require_proof_approval_before_production' => ['sometimes', 'boolean'],
+        ]);
+
+        $settings = $company->settings ?? [];
+        $settings['momo_network'] = $data['momo_network'] ?? null;
+        $settings['momo_number'] = $data['momo_number'] ?? null;
+        $settings['momo_account_name'] = $data['momo_account_name'] ?? null;
+        $settings['bank_details'] = $data['bank_details'] ?? null;
+        $settings['paystack_payment_link'] = $data['paystack_payment_link'] ?? null;
+        $settings['paystack_payment_label'] = $data['paystack_payment_label'] ?? 'Pay online';
+        $settings['payment_methods'] = [
+            'cash' => $request->boolean('accept_cash', true),
+            'mobile_money' => $request->boolean('accept_momo', true),
+            'bank_transfer' => $request->boolean('accept_bank', false),
+            'paystack_link' => $request->boolean('accept_paystack_link', false),
+        ];
+        $settings['deposit_percent'] = $data['deposit_percent'] ?? null;
+        $settings['deposit_rules'] = collect($data['deposit_rules'] ?? [])
+            ->map(fn ($v) => $v === null || $v === '' ? null : (float) $v)
+            ->filter(fn ($v) => $v !== null)
+            ->all();
+        $settings['email_notifications_enabled'] = $request->boolean('email_notifications_enabled');
+        $settings['opening_hours'] = $data['opening_hours'] ?? null;
+        $settings['whatsapp_template'] = $data['whatsapp_template'] ?? null;
+        $settings['require_proof_approval_before_production'] = $request->boolean('require_proof_approval_before_production');
+        $settings['slot_length_minutes'] = $settings['slot_length_minutes'] ?? 30;
+        $settings['slot_lead_time_hours'] = $settings['slot_lead_time_hours'] ?? 2;
+        $settings['slot_max_orders'] = $settings['slot_max_orders'] ?? 3;
+
+        $company->fill([
+            'name' => $data['name'],
+            'phone' => $data['phone'] ?? $company->phone,
+            'orders_paused' => $request->boolean('orders_paused'),
+            'settings' => $settings,
+        ])->save();
+
+        if (! blank($data['block_phone'] ?? null)) {
+            BlockedPhone::query()->firstOrCreate([
+                'tenant_id' => $company->id,
+                'phone_normalized' => Phone::normalizeGhana($data['block_phone']),
+            ], [
+                'reason' => 'Blocked by shop owner',
+            ]);
+        }
+
+        $message = 'Shop settings saved.';
+        if ($request->boolean('send_test_email')) {
+            $to = $data['test_email'] ?? $request->user()?->email;
+            try {
+                app(ControlledEmailService::class)->sendTest($company->fresh(), (string) $to);
+                $message .= ' Test email sent to '.$to.'.';
+            } catch (Throwable $e) {
+                return back()->with('error', 'Settings saved, but test email failed: '.$e->getMessage());
+            }
+        }
+
+        return back()->with('success', $message);
+    }
+}

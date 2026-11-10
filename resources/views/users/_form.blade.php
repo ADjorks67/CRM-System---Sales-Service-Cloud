@@ -1,5 +1,6 @@
 @php
     $roleOptions = $roles->mapWithKeys(fn ($role) => [$role->id => $role->name])->all();
+    $branchOptions = collect($branches ?? [])->mapWithKeys(fn ($branch) => [$branch->id => $branch->name])->all();
 @endphp
 
 <div class="grid gap-4 md:grid-cols-2">
@@ -12,6 +13,15 @@
         :options="$roleOptions"
         required
     />
+    @if (! empty($branchOptions))
+        <x-form-field
+            name="branch_id"
+            label="Home branch"
+            :value="old('branch_id', $user->branch_id ?? '')"
+            :options="['' => 'No home branch'] + $branchOptions"
+            help="Required for branch managers and cashiers on Growth."
+        />
+    @endif
     <x-form-field
         name="password"
         label="Password"

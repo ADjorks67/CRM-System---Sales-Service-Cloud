@@ -11,8 +11,19 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RolePermissionSeeder::class,
             PicklistSeeder::class,
-            DemoUserSeeder::class,
-            DemoCrmDataSeeder::class,
         ]);
+
+        // RL-ROL-011: never seed demo CRM accounts or sample CRM data in production.
+        if (! app()->environment('production')) {
+            $this->call([
+                DemoUserSeeder::class,
+            ]);
+        }
+
+        if (app()->environment('local')) {
+            $this->call([
+                DemoCrmDataSeeder::class,
+            ]);
+        }
     }
 }

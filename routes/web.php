@@ -6,6 +6,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     if (auth()->check()) {
+        $user = auth()->user();
+
+        // Relata shop staff land on Today — not the legacy Sales Cloud home.
+        if ($user?->company_id !== null) {
+            return redirect()->route('today');
+        }
+
         return app(HomeController::class)(request());
     }
 

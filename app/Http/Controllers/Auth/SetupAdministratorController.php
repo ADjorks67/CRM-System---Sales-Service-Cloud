@@ -35,8 +35,9 @@ class SetupAdministratorController extends Controller
         $plainPassword = $request->string('password')->toString();
 
         $user = DB::transaction(function () use ($request, $plainPassword): User {
+            // First Relata setup creates the shop owner (billing + company settings).
             $role = Role::query()
-                ->where('slug', RoleSlug::SystemAdministrator->value)
+                ->where('slug', RoleSlug::ShopOwner->value)
                 ->lockForUpdate()
                 ->first();
 
@@ -47,6 +48,7 @@ class SetupAdministratorController extends Controller
             }
 
             $alreadyExists = User::query()
+                ->whereNotNull('company_id')
                 ->where('role_id', $role->id)
                 ->lockForUpdate()
                 ->exists();
@@ -73,6 +75,8 @@ class SetupAdministratorController extends Controller
                 'must_change_password' => false,
             ]);
 
+            $user->forceFill(['email_verified_at' => now()])->save();
+
             $this->passwordHistory->store($user, $plainPassword);
 
             return $user;
@@ -82,14 +86,18 @@ class SetupAdministratorController extends Controller
         $request->session()->regenerate();
 
         return redirect()
-            ->route('welcome')
-            ->with('success', 'Relata is ready. You are signed in as the administrator.');
+            ->route('billing.index')
+            ->with('success', 'Relata is ready. Complete billing to activate your shop.');
     }
 
     private function administratorExists(): bool
     {
         return User::query()
-            ->whereHas('role', fn ($query) => $query->where('slug', RoleSlug::SystemAdministrator->value))
+            ->whereNotNull('company_id')
+            ->whereHas('role', fn ($query) => $query->whereIn('slug', [
+                RoleSlug::ShopOwner->value,
+                RoleSlug::SystemAdministrator->value,
+            ]))
             ->exists();
     }
 }

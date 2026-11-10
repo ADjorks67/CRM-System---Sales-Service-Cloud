@@ -70,7 +70,7 @@ Migrations already applied on local `crm_database`: default Laravel `users`, `se
 
 | Artifact | Purpose |
 |---|---|
-| `resources/css/app.css` | Design tokens: primary `#032d60`, secondary `#0176d3`, page `#f3f3f3`, card/text/status colours, typography scale |
+| `resources/css/tokens.css` | Relata design tokens: dark default `#0B0C0C` / gold `#E6C85C`, light chalk/stone / matte gold; typography scale in `app.css` |
 | `resources/views/layouts/app.blade.php` | Header, global search (UI only), 10 primary tabs, flash area, footer, a11y skip link |
 | `resources/views/home.blade.php` | First page using the shell |
 | `routes/web.php` → named route `home` | Stable entry URL for navigation |

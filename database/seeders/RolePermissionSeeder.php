@@ -85,6 +85,13 @@ class RolePermissionSeeder extends Seeder
                 $this->viewOnly(['leads', 'opportunities', 'reports', 'dashboards']),
             ),
             RoleSlug::ReadOnlyUser => $this->viewOnly($this->entities),
+            RoleSlug::ShopOwner => $all,
+            // Relata assistants / Growth staff: order work via policies/routes, not legacy CRM entities.
+            RoleSlug::ShopAssistant,
+            RoleSlug::BranchManager,
+            RoleSlug::Designer,
+            RoleSlug::Production,
+            RoleSlug::Cashier => [],
         };
     }
 

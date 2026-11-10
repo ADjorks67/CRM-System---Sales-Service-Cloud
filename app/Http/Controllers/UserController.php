@@ -2,26 +2,39 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RoleSlug;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 use App\Services\PasswordHistoryService;
 use App\Support\ListQuery;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function __construct(private readonly PasswordHistoryService $passwordHistory) {}
+    public function __construct(
+        private readonly PasswordHistoryService $passwordHistory,
+        private readonly EntitlementService $entitlements,
+    ) {}
 
     public function index(Request $request): View
     {
         $this->authorize('viewAny', User::class);
 
+        $query = User::query()->with('role');
+
+        if ($request->user()?->company_id !== null) {
+            $query->where('company_id', $request->user()->company_id);
+        }
+
         $applied = ListQuery::apply(
-            User::query()->with('role'),
+            $query,
             $request,
             allowedSorts: ['name', 'email', 'created_at'],
             defaultSort: 'name',
@@ -37,20 +50,36 @@ class UserController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $this->authorize('create', User::class);
 
         return view('users.create', [
-            'roles' => Role::query()->orderBy('name')->get(),
+            'roles' => $this->assignableRoles($request->user()),
+            'branches' => $this->shopBranches($request->user()),
         ]);
     }
 
     public function store(StoreUserRequest $request): RedirectResponse
     {
+        $actor = $request->user();
         $data = $request->validated();
         $plainPassword = $data['password'];
         $data['is_active'] = $request->boolean('is_active', true);
+
+        if ($actor?->company_id !== null) {
+            $data['company_id'] = $actor->company_id;
+            $company = $actor->company;
+            if ($company === null) {
+                abort(403);
+            }
+            $role = Role::query()->find((int) ($data['role_id'] ?? 0));
+            $slug = RoleSlug::tryFrom((string) ($role?->slug ?? ''));
+            $this->entitlements->assertCanCreateStaff($company, $slug);
+            $this->assertBranchBelongsToShop($company->id, $data['branch_id'] ?? null);
+        } else {
+            unset($data['branch_id']);
+        }
 
         $user = User::query()->create($data);
         $user->forceFill(['must_change_password' => true])->save();
@@ -69,13 +98,14 @@ class UserController extends Controller
         return view('users.show', compact('user'));
     }
 
-    public function edit(User $user): View
+    public function edit(Request $request, User $user): View
     {
         $this->authorize('update', $user);
 
         return view('users.edit', [
             'user' => $user,
-            'roles' => Role::query()->orderBy('name')->get(),
+            'roles' => $this->assignableRoles($request->user(), $user),
+            'branches' => $this->shopBranches($request->user()),
         ]);
     }
 
@@ -96,6 +126,12 @@ class UserController extends Controller
 
         $data['is_active'] = $request->boolean('is_active');
 
+        if ($request->user()?->company_id !== null) {
+            $this->assertBranchBelongsToShop((int) $request->user()->company_id, $data['branch_id'] ?? null);
+        } else {
+            unset($data['branch_id']);
+        }
+
         $user->update($data);
 
         return redirect()
@@ -112,5 +148,77 @@ class UserController extends Controller
         return redirect()
             ->route('users.index')
             ->with('success', 'User deleted successfully.');
+    }
+
+    /**
+     * @return Collection<int, Role>
+     */
+    private function assignableRoles(?User $actor, ?User $editing = null)
+    {
+        if ($actor === null) {
+            return Role::query()->whereRaw('1 = 0')->get();
+        }
+
+        if ($actor->isShopOwner()) {
+            $company = $actor->company;
+            $slugs = collect(
+                $company && $this->entitlements->hasGrowth($company)
+                    ? RoleSlug::growthAssignable()
+                    : RoleSlug::relataAssignable()
+            )->map->value;
+
+            // Keep the current role visible when editing an owner account.
+            if ($editing?->hasRole(RoleSlug::ShopOwner)) {
+                $slugs = $slugs->push(RoleSlug::ShopOwner->value);
+            }
+
+            return Role::query()
+                ->whereIn('slug', $slugs->unique()->all())
+                ->orderBy('name')
+                ->get();
+        }
+
+        // Platform admin: exclude legacy CRM roles from new assignments (RL-ROL-010).
+        $legacy = collect(RoleSlug::cases())
+            ->filter(fn (RoleSlug $slug) => $slug->isLegacyCrmRole())
+            ->map->value
+            ->all();
+
+        return Role::query()
+            ->whereNotIn('slug', $legacy)
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, Branch>
+     */
+    private function shopBranches(?User $actor)
+    {
+        if ($actor?->company_id === null) {
+            return Branch::query()->whereRaw('1 = 0')->get();
+        }
+
+        return Branch::query()
+            ->where('tenant_id', $actor->company_id)
+            ->where(function ($q): void {
+                $q->where('status', 'live')->orWhereNull('status');
+            })
+            ->orderBy('name')
+            ->get();
+    }
+
+    private function assertBranchBelongsToShop(int $tenantId, mixed $branchId): void
+    {
+        if ($branchId === null || $branchId === '') {
+            return;
+        }
+
+        $ok = Branch::query()
+            ->where('tenant_id', $tenantId)
+            ->whereKey((int) $branchId)
+            ->exists();
+
+        abort_unless($ok, 422, 'Branch does not belong to this shop.');
     }
 }

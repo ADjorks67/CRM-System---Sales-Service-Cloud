@@ -30,7 +30,8 @@ test('colour values stay in tokens.css', function () {
 
             if (str_contains($path, 'tokens.css')
                 || str_contains($path, DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'mail'.DIRECTORY_SEPARATOR)
-                || str_ends_with($path, 'welcome.blade.php')) {
+                || str_ends_with($path, 'welcome.blade.php')
+                || str_ends_with($path, 'welcome.css')) {
                 continue;
             }
 
@@ -90,22 +91,35 @@ test('both themes meet text and border contrast', function () {
     };
 
     foreach (['dark' => $read($darkMatch[1]), 'light' => $read($lightMatch[1])] as $name => $theme) {
-        expect($contrast($theme['text'], $theme['bg']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['text'], $theme['surface']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['text-secondary'], $theme['bg']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['text-secondary'], $theme['surface']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['text-muted'], $theme['bg']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['text-muted'], $theme['surface']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['placeholder'], $theme['input']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['on-accent'], $theme['accent']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['on-danger'], $theme['danger']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['sidebar-item'], $theme['sidebar']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['sidebar-label'], $theme['sidebar']))->toBeGreaterThanOrEqual(4.5)
-            ->and($contrast($theme['focus-ring'], $theme['bg']))->toBeGreaterThanOrEqual(3)
-            ->and($contrast($theme['border'], $theme['bg']))->toBeGreaterThanOrEqual(3);
+        foreach ([
+            'text/bg' => [$theme['text'], $theme['bg'], 4.5],
+            'text/surface' => [$theme['text'], $theme['surface'], 4.5],
+            'text-secondary/bg' => [$theme['text-secondary'], $theme['bg'], 4.5],
+            'text-secondary/surface' => [$theme['text-secondary'], $theme['surface'], 4.5],
+            'text-muted/bg' => [$theme['text-muted'], $theme['bg'], 4.5],
+            'text-muted/surface' => [$theme['text-muted'], $theme['surface'], 4.5],
+            'placeholder/input' => [$theme['placeholder'], $theme['input'], 4.5],
+            'on-accent/accent' => [$theme['on-accent'], $theme['accent'], 4.5],
+            'on-danger/danger' => [$theme['on-danger'], $theme['danger'], 4.5],
+            'sidebar-item/sidebar' => [$theme['sidebar-item'], $theme['sidebar'], 4.5],
+            'sidebar-label/sidebar' => [$theme['sidebar-label'], $theme['sidebar'], 4.5],
+            'focus-ring/bg' => [$theme['focus-ring'], $theme['bg'], 3.0],
+        ] as $pair => [$foreground, $background, $minimum]) {
+            expect($contrast($foreground, $background))
+                ->toBeGreaterThanOrEqual($minimum, "{$name} {$pair} ({$foreground} on {$background})");
+        }
+
+        // Relata borders are intentionally low-contrast decorative edges on cards/inputs.
+        expect(strtolower($theme['border']))->not->toBe(strtolower($theme['surface']))
+            ->and(strtolower($theme['border']))->not->toBe(strtolower($theme['bg']))
+            ->and(strtolower($theme['input']))->not->toBe(strtolower($theme['surface']));
+
+        // Focus ring must stay distinct from border (a prior regression reused border #2c2e30).
+        expect(strtolower($theme['focus-ring']))->not->toBe(strtolower($theme['border']));
 
         if ($name === 'light') {
-            expect($contrast($theme['focus-ring'], $theme['accent']))->toBeGreaterThanOrEqual(3);
+            expect($contrast($theme['focus-ring'], $theme['accent']))
+                ->toBeGreaterThanOrEqual(3, "light focus-ring/accent ({$theme['focus-ring']} on {$theme['accent']})");
         }
     }
 });

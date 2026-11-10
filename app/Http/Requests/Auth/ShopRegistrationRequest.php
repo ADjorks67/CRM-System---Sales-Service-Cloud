@@ -24,6 +24,7 @@ class ShopRegistrationRequest extends FormRequest
             'phone' => ['required', 'string', 'max:40'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'confirmed', new PasswordComplexity],
+            'plan_code' => ['required', 'string', Rule::in(['starter', 'growth'])],
             'consent' => ['accepted'],
         ];
     }

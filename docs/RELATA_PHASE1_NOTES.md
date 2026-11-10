@@ -11,7 +11,7 @@
 - `TenantContext` (singleton) + `TenantScope` + `BelongsToTenant` trait.
 - `SetTenantContext` middleware on authenticated Relata routes (`/today`, setup wizard, poll API).
 - Public order/tracking resolves shop by **slug**, then constrains by `tenant_id` with `withoutGlobalScopes()` only on that trusted path.
-- **RLS status: not implemented.** Application-level scoping is active and tested. PostgreSQL RLS policies, a non-bypass DB role, and `SET` session variables per connection were not safely completed in this slice (Laravel’s default DB user typically bypasses RLS as table owner). Next step: dedicated app role + policies + connection `SET app.tenant_id` + pooling tests.
+- **RLS status: prepared, not enforced.** Application-level scoping is active and tested. Helper `relata_current_tenant_id()` + per-request `set_config('app.current_tenant_id')` ship in code. Full RLS still requires a non-bypass DB role and verified policies — see `docs/RELATA_RLS.md`.
 
 ## Storage
 

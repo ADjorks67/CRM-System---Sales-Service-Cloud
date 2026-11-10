@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMfaChallengeRequest;
 use App\Models\User;
 use App\Services\MfaService;
+use App\Support\RelataHome;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -56,7 +57,7 @@ class MfaChallengeController extends Controller
             return redirect()->route('password.force');
         }
 
-        return redirect()->intended(route('welcome'));
+        return redirect()->intended(RelataHome::url($user));
     }
 
     public function resend(Request $request): RedirectResponse

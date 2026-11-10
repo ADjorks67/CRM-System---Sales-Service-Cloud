@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'mime_type',
     'size_bytes',
     'kind',
+    'source',
 ])]
 class OrderFile extends Model
 {

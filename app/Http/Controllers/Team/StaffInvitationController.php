@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Http\Controllers\Team;
+
+use App\Enums\RoleSlug;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Team\StoreStaffInvitationRequest;
+use App\Models\Branch;
+use App\Models\Role;
+use App\Models\StaffBranchAssignment;
+use App\Models\StaffInvitation;
+use App\Models\User;
+use App\Services\Billing\AddOnCheckoutService;
+use App\Services\Billing\GrowthStaffBillingCalculator;
+use App\Services\Entitlements\EntitlementService;
+use App\Services\Team\StaffInvitationService;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class StaffInvitationController extends Controller
+{
+    public function __construct(
+        private readonly StaffInvitationService $invitations,
+        private readonly EntitlementService $entitlements,
+        private readonly GrowthStaffBillingCalculator $staffBilling,
+        private readonly AddOnCheckoutService $addOnCheckouts,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $this->authorize('invite', User::class);
+
+        $user = $request->user();
+        $company = $user?->company;
+        abort_unless($company !== null, 403);
+
+        $members = User::query()
+            ->with('role')
+            ->where('company_id', $company->id)
+            ->orderBy('name')
+            ->get();
+
+        $pending = StaffInvitation::query()
+            ->with(['role', 'branch'])
+            ->where('tenant_id', $company->id)
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $inactiveAssignments = StaffBranchAssignment::query()
+            ->with(['user', 'branch', 'role'])
+            ->where('tenant_id', $company->id)
+            ->where('is_active', false)
+            ->whereNull('deactivated_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('team.index', [
+            'company' => $company,
+            'members' => $members,
+            'pending' => $pending,
+            'roles' => $this->assignableRoles($user),
+            'branches' => Branch::withoutGlobalScopes()
+                ->where('tenant_id', $company->id)
+                ->orderBy('name')
+                ->get(),
+            'staffLimit' => $this->entitlements->staffLimitFor($company),
+            'staffUsed' => $members->filter(fn (User $m) => ! $m->isShopOwner())->count(),
+            'displayRoles' => RoleSlug::relataDisplayRoles(),
+            'hasGrowth' => $this->entitlements->hasGrowth($company),
+            'billingSummary' => $this->entitlements->hasGrowth($company)
+                ? $this->staffBilling->summarize($company)
+                : null,
+            'inactiveAssignments' => $inactiveAssignments,
+        ]);
+    }
+
+    public function payAssignment(Request $request, StaffBranchAssignment $assignment): RedirectResponse
+    {
+        abort_unless($request->user()?->isShopOwner(), 403);
+        $company = $request->user()->company;
+        abort_unless($company !== null && (int) $assignment->tenant_id === (int) $company->id, 404);
+        abort_unless(! $assignment->is_active && $assignment->deactivated_at === null, 422);
+
+        $assignment->loadMissing('role');
+        $roleSlug = (string) ($assignment->role?->slug ?? '');
+        $result = $this->addOnCheckouts->startStaffExtraCheckout(
+            $company,
+            $assignment,
+            $request->user(),
+            $roleSlug,
+            1,
+        );
+
+        return redirect()->away($result['authorization_url']);
+    }
+
+    public function deactivateAssignment(Request $request, StaffBranchAssignment $assignment): RedirectResponse
+    {
+        abort_unless($request->user()?->isShopOwner() || $request->user()?->hasRole(RoleSlug::BranchManager), 403);
+        $company = $request->user()->company;
+        abort_unless($company !== null && (int) $assignment->tenant_id === (int) $company->id, 404);
+
+        $assignment->deactivate($request->user());
+
+        return back()->with('success', 'Assignment deactivated. History is preserved and seats free for future billing.');
+    }
+
+    public function store(StoreStaffInvitationRequest $request): RedirectResponse
+    {
+        $company = $request->user()?->company;
+        abort_unless($company !== null, 403);
+
+        $this->invitations->create($request->user(), $company, $request->validated());
+
+        return back()->with('success', 'Invitation sent.');
+    }
+
+    public function resend(Request $request, StaffInvitation $invitation): RedirectResponse
+    {
+        $this->authorize('invite', User::class);
+        abort_unless((int) $invitation->tenant_id === (int) $request->user()?->company_id, 404);
+
+        $this->invitations->resend($request->user(), $invitation);
+
+        return back()->with('success', 'Invitation resent.');
+    }
+
+    public function destroy(Request $request, StaffInvitation $invitation): RedirectResponse
+    {
+        $this->authorize('invite', User::class);
+        abort_unless((int) $invitation->tenant_id === (int) $request->user()?->company_id, 404);
+
+        $this->invitations->revoke($request->user(), $invitation);
+
+        return back()->with('success', 'Invitation revoked.');
+    }
+
+    /**
+     * @return Collection<int, Role>
+     */
+    private function assignableRoles(?User $actor)
+    {
+        if ($actor === null || $actor->company_id === null) {
+            return Role::query()->whereRaw('1 = 0')->get();
+        }
+
+        if ($actor->isShopOwner()) {
+            $slugs = collect(
+                $this->entitlements->hasGrowth($actor->company)
+                    ? RoleSlug::growthAssignable()
+                    : RoleSlug::relataAssignable()
+            )->map->value;
+
+            return Role::query()->whereIn('slug', $slugs->all())->orderBy('name')->get();
+        }
+
+        if ($actor->hasRole(RoleSlug::BranchManager)) {
+            return Role::query()
+                ->whereIn('slug', collect(RoleSlug::managerInviteable())->map->value->all())
+                ->orderBy('name')
+                ->get();
+        }
+
+        return Role::query()->whereRaw('1 = 0')->get();
+    }
+}

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'tenant_id',
     'branch_id',
+    'assigned_to_user_id',
     'customer_id',
     'reference',
     'tracking_token',
@@ -22,12 +23,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'quantity',
     'specifications',
     'instructions',
+    'fulfillment_preference',
     'requested_deadline_at',
     'confirmed_deadline_at',
     'quoted_amount',
+    'deposit_override_percent',
     'amount_paid',
     'currency',
     'payment_status',
+    'next_action',
     'consent_at',
     'consent_text',
 ])]
@@ -44,6 +48,7 @@ class PrintOrder extends Model
             'requested_deadline_at' => 'datetime',
             'confirmed_deadline_at' => 'datetime',
             'quoted_amount' => 'decimal:2',
+            'deposit_override_percent' => 'decimal:2',
             'amount_paid' => 'decimal:2',
             'consent_at' => 'datetime',
         ];
@@ -52,6 +57,11 @@ class PrintOrder extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function assignedTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_user_id');
     }
 
     public function customer(): BelongsTo
@@ -74,11 +84,34 @@ class PrintOrder extends Model
         return $this->hasMany(OrderStatusHistory::class);
     }
 
+    public function proofs(): HasMany
+    {
+        return $this->hasMany(OrderProof::class);
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Company::class, 'tenant_id');
+    }
+
     public function balanceDue(): string
     {
         $quoted = (float) ($this->quoted_amount ?? 0);
         $paid = (float) $this->amount_paid;
 
         return number_format(max(0, $quoted - $paid), 2, '.', '');
+    }
+
+    public function amountPaidFormatted(): string
+    {
+        return number_format((float) $this->amount_paid, 2, '.', '');
+    }
+
+    public function isFullyPaid(): bool
+    {
+        $quoted = (float) ($this->quoted_amount ?? 0);
+        $paid = (float) $this->amount_paid;
+
+        return $quoted > 0 && $paid + 0.009 >= $quoted;
     }
 }

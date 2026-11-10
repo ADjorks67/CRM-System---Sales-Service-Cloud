@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PrintOrderStatus;
+use App\Models\PriceListItem;
 use App\Models\PrintOrder;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -73,6 +74,13 @@ class TodayDashboardController extends Controller
             ->limit(25)
             ->get();
 
+        $inProduction = PrintOrder::query()
+            ->with('customer')
+            ->where('status', PrintOrderStatus::Production)
+            ->latest()
+            ->limit(25)
+            ->get();
+
         $ready = PrintOrder::query()
             ->with('customer')
             ->where('status', PrintOrderStatus::ReadyForCollection)
@@ -89,14 +97,54 @@ class TodayDashboardController extends Controller
             ->limit(25)
             ->get();
 
+        $recent = PrintOrder::query()
+            ->with('customer')
+            ->latest()
+            ->limit(10)
+            ->get();
+
+        $quotedRows = PrintOrder::query()
+            ->whereNotNull('quoted_amount')
+            ->get(['quoted_amount', 'amount_paid']);
+
+        $quotedTotal = (float) $quotedRows->sum(fn ($row) => (float) $row->quoted_amount);
+        $receivedTotal = (float) PrintOrder::query()->sum('amount_paid');
+        $outstandingTotal = (float) $quotedRows->sum(
+            fn ($row) => max(0, (float) $row->quoted_amount - (float) $row->amount_paid)
+        );
+
+        $moneyMetrics = [
+            'quoted' => $quotedTotal,
+            'received' => $receivedTotal,
+            'outstanding' => $outstandingTotal,
+        ];
+
+        $company = auth()->user()?->company;
+        $settings = $company?->settings ?? [];
+        $hasPrices = $company
+            ? PriceListItem::withoutGlobalScopes()->where('tenant_id', $company->id)->where('is_active', true)->exists()
+            : false;
+
+        $checklist = [
+            'order_link' => filled($company?->slug) && (bool) $company?->setup_completed,
+            'hours' => filled($settings['opening_hours'] ?? null),
+            'payment' => filled($settings['momo_number'] ?? null),
+            'prices' => $hasPrices,
+        ];
+
         return view('today.index', [
             'dueToday' => $dueToday,
             'overdue' => $overdue,
             'upcoming' => $upcoming,
             'awaitingCustomer' => $awaitingCustomer,
+            'inProduction' => $inProduction,
             'ready' => $ready,
             'outstanding' => $outstanding,
+            'recent' => $recent,
+            'money' => $moneyMetrics,
             'newRequestCount' => PrintOrder::query()->where('status', PrintOrderStatus::NewRequest)->count(),
+            'checklist' => $checklist,
+            'orderUrl' => $company?->slug ? route('public.orders.create', $company->slug) : null,
         ]);
     }
 }

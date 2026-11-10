@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Services\Orders;
+
+use App\Models\Company;
+use App\Models\OrderFile;
+use App\Models\PrintOrder;
+use App\Services\Entitlements\EntitlementService;
+use App\Support\Storage\TenantFilePath;
+use App\Support\Uploads\FileContentValidator;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class OrderArtworkService
+{
+    /**
+     * @var list<string>
+     */
+    private const ALLOWED_EXTENSIONS = [
+        'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
+        'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif',
+        'cdr', 'psd', 'ai', 'eps', 'svg',
+    ];
+
+    public function __construct(
+        private readonly TenantFilePath $paths,
+        private readonly FileContentValidator $fileValidator,
+        private readonly EntitlementService $entitlements,
+    ) {}
+
+    /**
+     * @param  array<int, UploadedFile>  $files
+     * @return list<OrderFile>
+     */
+    public function attachMany(Company $shop, PrintOrder $order, array $files, string $source = 'shop'): array
+    {
+        if ((int) $order->tenant_id !== (int) $shop->id) {
+            throw ValidationException::withMessages([
+                'files' => 'Order does not belong to this shop.',
+            ]);
+        }
+
+        $uploads = collect($files)->filter(fn ($f) => $f instanceof UploadedFile)->values();
+
+        $incomingBytes = $uploads->sum(fn (UploadedFile $f) => (int) ($f->getSize() ?: 0));
+        $this->entitlements->assertCanAcceptUpload($shop, (int) $incomingBytes);
+
+        $stored = [];
+
+        foreach ($uploads as $upload) {
+            $stored[] = $this->attachOne($shop, $order, $upload, $source);
+        }
+
+        return $stored;
+    }
+
+    public function attachOne(Company $shop, PrintOrder $order, UploadedFile $upload, string $source = 'shop'): OrderFile
+    {
+        $this->fileValidator->assertAllowed($upload);
+
+        $extension = $this->safeExtension($upload);
+        $detectedMime = $this->detectMime($upload);
+        $source = in_array($source, ['customer', 'shop'], true) ? $source : 'shop';
+
+        $file = OrderFile::query()->create([
+            'tenant_id' => $shop->id,
+            'print_order_id' => $order->id,
+            'disk' => 'tenant_files',
+            'path' => 'pending',
+            'original_name' => Str::limit($upload->getClientOriginalName() ?: ('artwork.'.$extension), 255, ''),
+            'mime_type' => $detectedMime,
+            'size_bytes' => $upload->getSize() ?: 0,
+            'kind' => 'artwork',
+            'source' => $source,
+        ]);
+
+        $path = $this->paths->forOrderFile($shop, $order, $file->id);
+        $stored = $path.($extension !== '' ? '.'.$extension : '');
+
+        Storage::disk('tenant_files')->putFileAs(
+            dirname($stored),
+            $upload,
+            basename($stored),
+        );
+
+        $file->forceFill(['path' => $stored])->save();
+
+        return $file;
+    }
+
+    private function safeExtension(UploadedFile $upload): string
+    {
+        $extension = strtolower($upload->getClientOriginalExtension());
+
+        if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
+            throw ValidationException::withMessages([
+                'files' => 'This file type is not allowed.',
+            ]);
+        }
+
+        return $extension;
+    }
+
+    private function detectMime(UploadedFile $upload): string
+    {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detected = $finfo ? (string) finfo_file($finfo, $upload->getRealPath()) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        return $detected !== '' ? $detected : (string) ($upload->getMimeType() ?: 'application/octet-stream');
+    }
+}

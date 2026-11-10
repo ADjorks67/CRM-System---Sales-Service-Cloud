@@ -1,7 +1,13 @@
 <?php
 
 use App\Http\Middleware\AuthenticateApiToken;
+use App\Http\Middleware\CheckPlan;
+use App\Http\Middleware\EnsureActiveSubscription;
 use App\Http\Middleware\EnsurePasswordIsChanged;
+use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsureShopOwner;
+use App\Http\Middleware\SetTenantContext;
+use App\Support\RelataHome;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,12 +23,20 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('login'));
-        $middleware->redirectUsersTo(fn () => route('welcome'));
+        $middleware->redirectUsersTo(fn () => RelataHome::url());
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/paystack',
+        ]);
         $middleware->web(append: [
+            SetTenantContext::class,
             EnsurePasswordIsChanged::class,
         ]);
         $middleware->alias([
             'auth.api' => AuthenticateApiToken::class,
+            'platform' => EnsurePlatformAdmin::class,
+            'shop.owner' => EnsureShopOwner::class,
+            'plan' => CheckPlan::class,
+            'subscription.active' => EnsureActiveSubscription::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -36,4 +50,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('crm:send-task-reminders')->everyFiveMinutes();
         $schedule->command('crm:send-report-subscriptions')->everyFiveMinutes();
         $schedule->command('crm:archive-old-records')->dailyAt('02:30');
+        $schedule->command('relata:retention-cleanup')->dailyAt('03:15');
     })->create();

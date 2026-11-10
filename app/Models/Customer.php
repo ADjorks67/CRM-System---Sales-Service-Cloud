@@ -26,4 +26,9 @@ class Customer extends Model
     {
         return $this->hasMany(PrintOrder::class);
     }
+
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(CustomerReminder::class);
+    }
 }

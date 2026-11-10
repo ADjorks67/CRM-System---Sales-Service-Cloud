@@ -4,7 +4,7 @@
 
 @section('content')
     <h1 class="mb-4">Sign in</h1>
-    <p class="mb-6 text-sm text-muted">Use your CRM credentials to continue.</p>
+    <p class="mb-6 text-sm text-muted">Sign in with your Relata shop email and password.</p>
 
     <form method="post" action="{{ route('login.store') }}" class="space-y-4">
         @csrf

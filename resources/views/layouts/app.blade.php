@@ -14,9 +14,12 @@
         (() => {
             try {
                 const stored = localStorage.getItem('crm-theme') || localStorage.getItem('crm-theme-v2');
-                const theme = stored === 'light' || stored === 'dark'
-                    ? stored
-                    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                const isRelataShop = @json(auth()->check() && auth()->user()?->company_id !== null);
+                const theme = isRelataShop
+                    ? 'dark'
+                    : (stored === 'light' || stored === 'dark'
+                        ? stored
+                        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
                 document.documentElement.dataset.theme = theme;
                 localStorage.setItem('crm-theme', theme);
                 localStorage.removeItem('crm-theme-v2');
@@ -48,7 +51,7 @@
         </main>
 
         <footer class="border-t border-border py-4 text-center text-xs text-muted">
-            {{ config('app.name', 'CRM System') }} — Sales &amp; Service Cloud
+            {{ config('app.name', 'Relata') }}
         </footer>
     </div>
 

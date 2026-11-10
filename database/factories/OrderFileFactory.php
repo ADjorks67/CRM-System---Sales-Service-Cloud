@@ -22,7 +22,13 @@ class OrderFileFactory extends Factory
             'mime_type' => 'application/pdf',
             'size_bytes' => 1024,
             'kind' => 'artwork',
+            'source' => 'shop',
         ];
+    }
+
+    public function fromCustomer(): static
+    {
+        return $this->state(fn (): array => ['source' => 'customer']);
     }
 
     public function configure(): static

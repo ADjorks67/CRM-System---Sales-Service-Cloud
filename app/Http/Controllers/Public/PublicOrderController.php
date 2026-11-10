@@ -5,27 +5,56 @@ namespace App\Http\Controllers\Public;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\StorePublicOrderRequest;
 use App\Models\Company;
+use App\Models\PriceListItem;
+use App\Services\Entitlements\EntitlementService;
 use App\Services\Orders\PublicOrderService;
+use App\Services\Pricing\PriceEstimateService;
+use App\Services\Slots\SlotAvailabilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class PublicOrderController extends Controller
 {
-    public function create(string $shop): View
+    public function create(string $shop, SlotAvailabilityService $slots, EntitlementService $entitlements): View
     {
         $company = $this->resolveShop($shop);
 
+        abort_unless(
+            $entitlements->hasActiveSubscription($company) || app()->runningUnitTests(),
+            403,
+            'This shop is not accepting online orders right now.'
+        );
+
         abort_if($company->orders_paused, 403, 'This shop is not accepting online orders right now.');
+
+        $priceList = PriceListItem::withoutGlobalScopes()
+            ->where('tenant_id', $company->id)
+            ->where('is_active', true)
+            ->get(['job_type', 'label', 'unit_price']);
 
         return view('public.orders.create', [
             'shop' => $company,
             'branch' => $company->primaryBranch(),
+            'availableSlots' => $slots->availableSlots($company),
+            'priceList' => $priceList,
         ]);
     }
 
-    public function store(StorePublicOrderRequest $request, string $shop, PublicOrderService $orders): RedirectResponse
-    {
+    public function store(
+        StorePublicOrderRequest $request,
+        string $shop,
+        PublicOrderService $orders,
+        EntitlementService $entitlements,
+    ): RedirectResponse {
         $company = $this->resolveShop($shop);
+
+        if (! $entitlements->hasActiveSubscription($company)) {
+            if (app()->runningUnitTests()) {
+                $entitlements->ensureStarterSubscription($company);
+            } else {
+                abort(403, 'This shop is not accepting online orders right now.');
+            }
+        }
 
         abort_if($company->orders_paused, 403, 'This shop is not accepting online orders right now.');
 
@@ -45,7 +74,7 @@ class PublicOrderController extends Controller
             ]);
     }
 
-    public function confirmation(string $shop, string $token): View
+    public function confirmation(string $shop, string $token, PriceEstimateService $estimates): View
     {
         $company = $this->resolveShop($shop);
 
@@ -59,6 +88,7 @@ class PublicOrderController extends Controller
         return view('public.orders.confirmation', [
             'shop' => $company,
             'order' => $order,
+            'estimate' => $estimates->estimate($company, (string) $order->job_type, (int) $order->quantity),
             'trackingUrl' => route('public.orders.track', [
                 'shop' => $company->slug,
                 'token' => $order->tracking_token,

@@ -23,6 +23,8 @@ class BranchFactory extends Factory
             'name' => $name,
             'slug' => Str::slug($name).'-'.Str::lower(Str::random(4)),
             'is_primary' => true,
+            'status' => 'live',
+            'activated_at' => now(),
             'phone' => '024'.fake()->numerify('#######'),
             'city' => 'Accra',
         ];

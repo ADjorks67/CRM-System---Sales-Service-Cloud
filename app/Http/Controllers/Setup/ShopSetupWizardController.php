@@ -41,10 +41,17 @@ class ShopSetupWizardController extends Controller
             DB::transaction(function () use ($request, $company): void {
                 $slug = Str::slug($request->string('slug')->toString());
 
+                $settings = $company->settings ?? [];
+                $settings['opening_hours'] = $request->input('opening_hours');
+                $settings['momo_network'] = $request->input('momo_network');
+                $settings['momo_number'] = $request->input('momo_number');
+                $settings['momo_account_name'] = $request->input('momo_account_name');
+
                 $company->fill([
                     'name' => $request->string('shop_name')->toString(),
                     'slug' => $slug,
                     'setup_completed' => true,
+                    'settings' => $settings,
                 ])->save();
 
                 $branch = $company->primaryBranch();

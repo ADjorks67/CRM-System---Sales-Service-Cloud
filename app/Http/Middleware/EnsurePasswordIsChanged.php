@@ -19,7 +19,14 @@ class EnsurePasswordIsChanged
             return $next($request);
         }
 
-        if ($request->routeIs('password.force', 'password.force.store', 'logout')) {
+        if ($request->routeIs(
+            'password.force',
+            'password.force.store',
+            'logout',
+            'verification.notice',
+            'verification.verify',
+            'verification.send',
+        )) {
             return $next($request);
         }
 

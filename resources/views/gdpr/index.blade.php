@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Privacy (GDPR) — '.config('app.name'))
+@section('title', 'Privacy and my data · '.config('app.name'))
 
 @section('content')
     <div class="mb-4">
@@ -10,11 +10,11 @@
                 <li aria-hidden="true">/</li>
                 <li><a href="{{ route('users.index') }}" class="text-secondary no-underline hover:underline">Users</a></li>
                 <li aria-hidden="true">/</li>
-                <li class="text-text">Privacy (GDPR)</li>
+                <li class="text-text">Privacy and my data</li>
             </ol>
         </nav>
-        <h1 class="mt-2">Privacy — data subject tools</h1>
-        <p class="text-sm text-muted">NFR-SEC-005: admin-only export (portability) and anonymize (erasure). Hard deletes are avoided when related CRM history must remain.</p>
+        <h1 class="mt-2">Privacy and my data</h1>
+        <p class="text-sm text-muted">Export or anonymise personal data for privacy requests. Hard deletes are avoided when related order history must remain.</p>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-2">

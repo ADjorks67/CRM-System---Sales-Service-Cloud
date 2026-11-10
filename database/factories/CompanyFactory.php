@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Company;
+use App\Services\Entitlements\EntitlementService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -26,5 +27,12 @@ class CompanyFactory extends Factory
             'orders_paused' => false,
             'settings' => [],
         ];
+    }
+
+    public function withActiveSubscription(): static
+    {
+        return $this->afterCreating(function (Company $company): void {
+            app(EntitlementService::class)->ensureStarterSubscription($company);
+        });
     }
 }

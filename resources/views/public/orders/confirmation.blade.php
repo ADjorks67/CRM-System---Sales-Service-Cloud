@@ -15,6 +15,9 @@
         <div class="mt-8 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5">
             <p class="text-xs uppercase tracking-wide text-[var(--text-muted)]">Order reference</p>
             <p class="mt-1 text-2xl font-semibold text-[var(--accent)]">{{ $order->reference }}</p>
+            @if (! empty($estimate))
+                <p class="mt-4 text-sm text-[var(--text-secondary)]">Provisional estimate: <strong class="text-[var(--text)]">GH₵ {{ number_format((float) $estimate['amount'], 2) }}</strong> — the shop will confirm the final price.</p>
+            @endif
             <p class="mt-4 text-sm">Tracking link (private — do not share publicly):</p>
             <a class="mt-1 block break-all text-sm text-[var(--accent)] underline" href="{{ $trackingUrl }}">{{ $trackingUrl }}</a>
         </div>

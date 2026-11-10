@@ -22,7 +22,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reference',
     'notes',
     'recording_status',
+    'confirmation_email_sent_at',
     'gateway',
+    'provider',
+    'provider_reference',
+    'provider_payload',
 ])]
 class OrderPayment extends Model
 {
@@ -36,6 +40,8 @@ class OrderPayment extends Model
             'paid_at' => 'datetime',
             'method' => PaymentMethod::class,
             'recording_status' => PaymentRecordingStatus::class,
+            'confirmation_email_sent_at' => 'datetime',
+            'provider_payload' => 'array',
         ];
     }
 

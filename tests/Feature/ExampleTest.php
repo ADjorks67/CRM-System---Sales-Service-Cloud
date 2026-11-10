@@ -11,7 +11,7 @@ beforeEach(function () {
 test('guests see the welcome page instead of the dashboard', function () {
     $this->get(route('welcome'))
         ->assertOk()
-        ->assertSee('Welcome to Relata', false);
+        ->assertSee('Every Printing Order. Every Customer. Everything in One Place.', false);
 });
 
 test('authenticated users can view the home page', function () {
