@@ -94,13 +94,21 @@ enum RoleSlug: string
 
     public function canManageTeam(): bool
     {
-        // Full Users admin (list/create/edit) — System Administrator only.
+        // Full Users admin (list/create/edit) — Shop Owner only.
         return $this === self::ShopOwner;
     }
 
     public function canInviteStaff(): bool
     {
-        // Growth Branch Managers may invite branch staff; they still cannot open Users admin.
+        // Shop Owners invite across the business; Growth Branch Managers invite into their branch only.
+        return match ($this) {
+            self::ShopOwner, self::BranchManager => true,
+            default => false,
+        };
+    }
+
+    public function canViewInsights(): bool
+    {
         return match ($this) {
             self::ShopOwner, self::BranchManager => true,
             default => false,
@@ -115,7 +123,7 @@ enum RoleSlug: string
     public function canManagePayments(): bool
     {
         return match ($this) {
-            self::ShopOwner, self::BranchManager, self::Cashier => true,
+            self::ShopOwner, self::ShopAssistant, self::BranchManager, self::Cashier => true,
             default => false,
         };
     }

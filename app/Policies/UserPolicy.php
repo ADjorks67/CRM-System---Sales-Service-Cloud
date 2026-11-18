@@ -57,7 +57,13 @@ class UserPolicy
 
     public function invite(User $user): bool
     {
-        return $this->canManageTeam($user);
+        if ($user->company_id === null) {
+            return false;
+        }
+
+        $slug = RoleSlug::tryFrom((string) ($user->role?->slug ?? ''));
+
+        return $slug !== null && $slug->canInviteStaff();
     }
 
     private function isPlatformAdmin(User $user): bool

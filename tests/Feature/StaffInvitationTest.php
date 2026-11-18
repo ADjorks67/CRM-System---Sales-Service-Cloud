@@ -116,9 +116,26 @@ test('expired and revoked invitations cannot be accepted', function (): void {
         ->and($expired->fresh()->accepted_at)->toBeNull();
 });
 
-test('duplicate active member email and staff limit are rejected', function (): void {
+test('starter cannot open growth team invitations', function (): void {
+    ['owner' => $owner] = inviteShop('starter');
+    $assistantRole = Role::query()->where('slug', RoleSlug::ShopAssistant->value)->firstOrFail();
+
+    $this->actingAs($owner)
+        ->get(route('team.index'))
+        ->assertRedirect(route('billing.index'));
+
+    $this->actingAs($owner)
+        ->post(route('team.invitations.store'), [
+            'name' => 'Extra',
+            'email' => 'extra@example.com',
+            'role_id' => $assistantRole->id,
+        ])
+        ->assertRedirect(route('billing.index'));
+});
+
+test('duplicate active member email and staff limit are rejected on growth team', function (): void {
     Notification::fake();
-    ['shop' => $shop, 'owner' => $owner] = inviteShop('starter');
+    ['shop' => $shop, 'owner' => $owner] = inviteShop('growth');
     $assistantRole = Role::query()->where('slug', RoleSlug::ShopAssistant->value)->firstOrFail();
 
     User::factory()->withRole(RoleSlug::ShopAssistant->value)->create([
@@ -133,6 +150,8 @@ test('duplicate active member email and staff limit are rejected', function (): 
             'role_id' => $assistantRole->id,
         ])
         ->assertSessionHasErrors('email');
+
+    Plan::query()->where('code', 'growth')->update(['staff_limit' => 2]);
 
     User::factory()->withRole(RoleSlug::ShopAssistant->value)->create([
         'company_id' => $shop->id,
@@ -182,14 +201,50 @@ test('cross-tenant invitation token cannot create user on another shop', functio
         ->and((int) $user->company_id)->not->toBe((int) $shopB->id);
 });
 
-test('starter cannot invite growth-only roles', function (): void {
+test('starter cannot invite growth-only roles via users', function (): void {
     ['owner' => $owner] = inviteShop('starter');
     $managerRole = Role::query()->where('slug', RoleSlug::BranchManager->value)->firstOrFail();
 
     $this->actingAs($owner)
-        ->post(route('team.invitations.store'), [
+        ->post(route('users.store'), [
             'name' => 'Bossy',
             'email' => 'bossy@example.com',
+            'password' => 'Password1!',
+            'password_confirmation' => 'Password1!',
+            'role_id' => $managerRole->id,
+            'is_active' => '1',
+        ])
+        ->assertSessionHasErrors('role_id');
+});
+
+test('growth branch manager can invite into their branch only', function (): void {
+    Notification::fake();
+    ['shop' => $shop, 'branch' => $branch] = inviteShop('growth');
+    $other = Branch::factory()->create(['tenant_id' => $shop->id, 'is_primary' => false]);
+    $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => $branch->id,
+    ]);
+    $assistantRole = Role::query()->where('slug', RoleSlug::ShopAssistant->value)->firstOrFail();
+
+    $this->actingAs($manager)
+        ->post(route('team.invitations.store'), [
+            'name' => 'Aide',
+            'email' => 'branch.aide@example.com',
+            'role_id' => $assistantRole->id,
+            'branch_id' => $other->id,
+        ])
+        ->assertRedirect();
+
+    $invite = StaffInvitation::query()->where('email', 'branch.aide@example.com')->first();
+    expect($invite)->not->toBeNull()
+        ->and((int) $invite->branch_id)->toBe((int) $branch->id);
+
+    $managerRole = Role::query()->where('slug', RoleSlug::BranchManager->value)->firstOrFail();
+    $this->actingAs($manager)
+        ->post(route('team.invitations.store'), [
+            'name' => 'Peer',
+            'email' => 'peer.mgr@example.com',
             'role_id' => $managerRole->id,
         ])
         ->assertSessionHasErrors('role_id');

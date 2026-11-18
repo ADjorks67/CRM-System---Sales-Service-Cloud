@@ -72,12 +72,12 @@
                                     <div class="flex flex-wrap gap-2">
                                         <form method="post" action="{{ route('team.invitations.resend', $invite) }}">
                                             @csrf
-                                            <button type="submit" class="text-accent underline">Resend</button>
+                                            <button type="submit" class="btn btn-secondary min-h-11">Resend</button>
                                         </form>
                                         <form method="post" action="{{ route('team.invitations.destroy', $invite) }}" onsubmit="return confirm('Revoke this invitation?')">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="text-error underline">Revoke</button>
+                                            <button type="submit" class="btn btn-danger min-h-11">Revoke</button>
                                         </form>
                                     </div>
                                 </td>

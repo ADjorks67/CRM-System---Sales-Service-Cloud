@@ -1,4 +1,4 @@
-# CRM System — Setup Achievements & Phase Prerequisites
+# Relata — Setup Achievements & Phase Prerequisites
 
 **Document purpose:** Record what has already been set up (Phase 0), and what must be in place before each later phase — including *why* each prerequisite exists.  
 **Aligned with:** `Master plan/PROJECT_PLAN.md` and the locked stack (Laravel + Blade + PostgreSQL).  
@@ -61,7 +61,7 @@ composer run dev
 | `phpunit.xml` → PostgreSQL `crm_testing` on port 5432 | Tests match production DB (NFR / CRM data rules) |
 | `SESSION_LIFETIME=120` | SRS auth timeout (2 hours) |
 | Mail → `log` locally | Password-reset mail is written to the log unless SMTP is configured |
-| Default app name `CRM System` | Branding in layout / config |
+| Default app name `Relata` | Active product identity in application configuration and UI |
 | Removed SQLite bootstrap from `composer.json` | Prevent accidental SQLite creation |
 
 Migrations already applied on local `crm_database`: default Laravel `users`, `sessions`, `cache`, `jobs` tables — foundation for Phase 1 auth and queues.

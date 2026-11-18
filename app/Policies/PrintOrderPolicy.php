@@ -2,9 +2,11 @@
 
 namespace App\Policies;
 
+use App\Enums\PrintOrderStatus;
 use App\Enums\RoleSlug;
 use App\Models\PrintOrder;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 
 class PrintOrderPolicy
 {
@@ -26,13 +28,44 @@ class PrintOrderPolicy
 
     public function update(User $user, PrintOrder $printOrder): bool
     {
-        return $this->canAccessOrder($user, $printOrder);
+        if (! $this->sameTenant($user, $printOrder)) {
+            return false;
+        }
+
+        if ($user->isShopOwner() || $user->hasRole(RoleSlug::ShopAssistant) || $user->hasRole(RoleSlug::BranchManager)) {
+            return $this->canAccessOrder($user, $printOrder);
+        }
+
+        return $user->hasRole(RoleSlug::Designer)
+            && (int) $printOrder->assigned_to_user_id === (int) $user->id;
+    }
+
+    public function transitionStatus(User $user, PrintOrder $printOrder, PrintOrderStatus $status): bool
+    {
+        if (! $this->sameTenant($user, $printOrder)) {
+            return false;
+        }
+
+        if ($user->isShopOwner() || $user->hasRole(RoleSlug::ShopAssistant) || $user->hasRole(RoleSlug::BranchManager)) {
+            return $this->canAccessOrder($user, $printOrder);
+        }
+
+        if ((int) $printOrder->assigned_to_user_id !== (int) $user->id) {
+            return false;
+        }
+
+        if ($user->hasRole(RoleSlug::Designer)) {
+            return in_array($status, [PrintOrderStatus::AwaitingApproval, PrintOrderStatus::NeedsInformation], true);
+        }
+
+        return $user->hasRole(RoleSlug::Production)
+            && in_array($status, [PrintOrderStatus::Production, PrintOrderStatus::ReadyForCollection], true);
     }
 
     public function confirmDeadline(User $user, PrintOrder $printOrder): bool
     {
         return $this->canAccessOrder($user, $printOrder)
-            && ! $user->hasRole(RoleSlug::Cashier);
+            && ($user->isShopOwner() || $user->hasRole(RoleSlug::ShopAssistant) || $user->hasRole(RoleSlug::BranchManager));
     }
 
     public function confirmPrice(User $user, PrintOrder $printOrder): bool
@@ -51,18 +84,34 @@ class PrintOrderPolicy
 
         $slug = RoleSlug::tryFrom((string) ($user->role?->slug ?? ''));
 
+        if ($slug === RoleSlug::ShopAssistant) {
+            return ! app(EntitlementService::class)->hasGrowth($user->company)
+                && $this->canAccessOrder($user, $printOrder);
+        }
+
         return $slug !== null && $slug->canManagePayments();
     }
 
     public function downloadFiles(User $user, PrintOrder $printOrder): bool
     {
-        return $this->canAccessOrder($user, $printOrder);
+        return ! $user->hasRole(RoleSlug::Cashier)
+            && ! $user->hasRole(RoleSlug::Production)
+            && $this->canAccessOrder($user, $printOrder);
     }
 
     public function assign(User $user, PrintOrder $printOrder): bool
     {
-        return $this->sameTenant($user, $printOrder)
-            && ($user->isShopOwner() || $user->hasRole(RoleSlug::BranchManager));
+        if (! $this->sameTenant($user, $printOrder)) {
+            return false;
+        }
+
+        if ($user->isShopOwner()) {
+            return true;
+        }
+
+        return $user->hasRole(RoleSlug::BranchManager)
+            && $user->branch_id !== null
+            && (int) $user->branch_id === (int) $printOrder->branch_id;
     }
 
     private function canAccessOrder(User $user, PrintOrder $printOrder): bool
@@ -81,13 +130,12 @@ class PrintOrderPolicy
         }
 
         if ($user->hasRole(RoleSlug::Designer) || $user->hasRole(RoleSlug::Production)) {
-            return (int) $printOrder->assigned_to_user_id === (int) $user->id
-                || ($user->branch_id !== null && (int) $user->branch_id === (int) $printOrder->branch_id);
+            return (int) $printOrder->assigned_to_user_id === (int) $user->id;
         }
 
         if ($user->hasRole(RoleSlug::Cashier)) {
-            return $user->branch_id === null
-                || (int) $user->branch_id === (int) $printOrder->branch_id;
+            return $user->branch_id !== null
+                && (int) $user->branch_id === (int) $printOrder->branch_id;
         }
 
         return false;

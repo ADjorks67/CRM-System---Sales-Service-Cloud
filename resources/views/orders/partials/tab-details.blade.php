@@ -10,6 +10,7 @@
         <p>Specification and customer contact. Save once when you are done.</p>
     </header>
 
+    @can('update', $order)
     <form method="post" action="{{ route('orders.details.update', $order) }}" class="space-y-4">
         @csrf
         @method('PUT')
@@ -101,6 +102,7 @@
         </div>
 
         <dl class="grid gap-2 text-sm text-secondary sm:grid-cols-2">
+            <div><dt class="text-muted">Branch</dt><dd>{{ $order->branch?->name ?? '—' }}</dd></div>
             <div><dt class="text-muted">Requested pickup</dt><dd>{{ RelataDate::friendly($order->requested_deadline_at) }}</dd></div>
             <div><dt class="text-muted">Confirmed pickup</dt><dd>{{ $order->confirmed_deadline_at ? RelataDate::friendly($order->confirmed_deadline_at) : 'Not confirmed' }}</dd></div>
             <div><dt class="text-muted">Colour</dt><dd>{{ RelataLabels::label('color', $order->specifications['color'] ?? null) }}</dd></div>
@@ -109,7 +111,68 @@
 
         <button class="btn btn-primary" type="submit">Save</button>
     </form>
+    @else
+    <dl class="grid gap-3 text-sm sm:grid-cols-2">
+        <div><dt class="text-muted">Job type</dt><dd>{{ RelataLabels::label('job_type', $order->job_type) }}</dd></div>
+        <div><dt class="text-muted">Quantity</dt><dd>{{ number_format((int) $order->quantity) }}</dd></div>
+        <div class="sm:col-span-2"><dt class="text-muted">Print specifications</dt><dd>{{ collect($order->specifications ?? [])->map(fn ($value, $key) => is_scalar($value) ? RelataLabels::label($key, (string) $value) : null)->filter()->implode(' · ') ?: 'No specifications provided' }}</dd></div>
+        <div class="sm:col-span-2"><dt class="text-muted">Instructions</dt><dd class="whitespace-pre-line">{{ $order->instructions ?: 'No additional instructions' }}</dd></div>
+        @if (! auth()->user()?->hasRole(\App\Enums\RoleSlug::Cashier))
+            <div><dt class="text-muted">Customer email</dt><dd>{{ $order->customer?->email ?: 'Not provided' }}</dd></div>
+        @endif
+    </dl>
+    @endcan
 </section>
+
+<section class="form-section mt-6">
+    <header class="form-section__header">
+        <h2>Production progress</h2>
+        <p>Status changes and staff notes for this printing job.</p>
+    </header>
+    <ol class="space-y-3">
+        @forelse ($order->statusHistories as $history)
+            <li class="flex gap-3 text-sm">
+                <span class="mt-1.5 size-2 shrink-0 rounded-full bg-accent"></span>
+                <div>
+                    @php
+                        $from = $history->from_status?->label();
+                        $to = $history->to_status?->label() ?? (string) $history->to_status;
+                    @endphp
+                    <p class="font-medium text-primary">{{ $history->note ?: ($from && $from !== $to ? "Status changed from {$from} to {$to}" : "Status set to {$to}") }}</p>
+                    <p class="mt-1 text-xs text-muted">
+                        {{ \App\Support\RelataDate::friendly($history->created_at) }}
+                        @if ($history->changedBy) · {{ $history->changedBy->name }} @endif
+                    </p>
+                </div>
+            </li>
+        @empty
+            <li class="text-sm text-secondary">No progress updates yet.</li>
+        @endforelse
+    </ol>
+</section>
+
+@if (auth()->user()?->isShopOwner() && ($liveBranches ?? collect())->count() > 1)
+    <section class="form-section mt-6">
+        <header class="form-section__header">
+            <h2>Transfer branch</h2>
+            <p>Move this order to another live branch. The change is recorded in History.</p>
+        </header>
+        <form method="post" action="{{ route('orders.transfer-branch', $order) }}" class="flex flex-wrap items-end gap-3">
+            @csrf
+            <div class="min-w-[14rem] flex-1">
+                <label class="form-label" for="transfer_branch_id">Move to</label>
+                <select id="transfer_branch_id" name="branch_id" required class="crm-input">
+                    @foreach ($liveBranches as $branch)
+                        <option value="{{ $branch->id }}" @selected((int) $order->branch_id === (int) $branch->id)>
+                            {{ $branch->name }}@if ((int) $order->branch_id === (int) $branch->id) (current)@endif
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <button class="btn btn-secondary" type="submit">Transfer order</button>
+        </form>
+    </section>
+@endif
 
 @if ($hasGrowth ?? false)
     <section class="form-section mt-6">

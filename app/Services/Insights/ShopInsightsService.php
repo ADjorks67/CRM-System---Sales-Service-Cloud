@@ -26,29 +26,47 @@ class ShopInsightsService
      *     outstanding: float,
      *     average_order_value: float,
      *     on_time_rate: float|null,
+     *     orders_trend: array{labels: list<string>, received: list<int>, completed: list<int>, bucket: string},
      *     by_job_type: Collection,
      *     by_payment_method: Collection,
+     *     by_payment_method_amount: Collection,
      *     busiest_days: Collection,
      *     top_customers: Collection,
      *     branch_comparison: Collection
+     *     orders_in_progress: int,
+     *     orders_overdue: int
      * }
      */
-    public function forShop(Company $shop, string $period = 'month', ?Carbon $from = null, ?Carbon $to = null): array
+    public function forShop(Company $shop, string $period = 'month', ?Carbon $from = null, ?Carbon $to = null, ?int $branchId = null): array
     {
         [$from, $to, $label] = $this->resolvePeriod($period, $from, $to);
 
-        $orders = PrintOrder::withoutGlobalScopes()
+        $ordersQuery = PrintOrder::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->whereBetween('created_at', [$from, $to])
-            ->get();
+            ->whereBetween('created_at', [$from, $to]);
+
+        if ($branchId !== null) {
+            $ordersQuery->where('branch_id', $branchId);
+        }
+
+        $orders = $ordersQuery->get();
 
         $completed = $orders->where('status', PrintOrderStatus::Completed->value);
+        $ordersTrend = $this->ordersTrend($orders, $from, $to, $period);
 
-        $moneyCollected = (float) OrderPayment::withoutGlobalScopes()
+        $paymentsQuery = OrderPayment::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->where('recording_status', PaymentRecordingStatus::Confirmed->value)
-            ->whereBetween('paid_at', [$from, $to])
-            ->sum('amount');
+            ->whereIn('recording_status', [
+                PaymentRecordingStatus::Recorded->value,
+                PaymentRecordingStatus::Confirmed->value,
+            ])
+            ->whereBetween('paid_at', [$from, $to]);
+
+        if ($branchId !== null) {
+            $paymentsQuery->whereHas('printOrder', fn ($q) => $q->withoutGlobalScopes()->where('branch_id', $branchId));
+        }
+
+        $moneyCollected = (float) $paymentsQuery->sum('amount');
 
         $quoted = (float) $orders->sum(fn (PrintOrder $o) => (float) ($o->quoted_amount ?? 0));
         $outstanding = (float) $orders->sum(function (PrintOrder $o): float {
@@ -67,14 +85,35 @@ class ShopInsightsService
         });
 
         $byJob = $orders->groupBy('job_type')->map->count()->sortDesc();
-        $byMethod = OrderPayment::withoutGlobalScopes()
+        $methodQuery = OrderPayment::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->where('recording_status', PaymentRecordingStatus::Confirmed->value)
-            ->whereBetween('paid_at', [$from, $to])
-            ->get()
-            ->groupBy(fn ($p) => $p->method?->value ?? 'unknown')
-            ->map->count()
+            ->whereIn('recording_status', [
+                PaymentRecordingStatus::Recorded->value,
+                PaymentRecordingStatus::Confirmed->value,
+            ])
+            ->whereBetween('paid_at', [$from, $to]);
+
+        if ($branchId !== null) {
+            $methodQuery->whereHas('printOrder', fn ($q) => $q->withoutGlobalScopes()->where('branch_id', $branchId));
+        }
+
+        $paymentsByMethod = $methodQuery->get()->groupBy(fn ($payment) => $payment->method?->value ?? 'unknown');
+        $byMethod = $paymentsByMethod->map->count()->sortDesc();
+        $byMethodAmount = $paymentsByMethod
+            ->map(fn (Collection $payments) => (float) $payments->sum(fn ($payment) => (float) $payment->amount))
             ->sortDesc();
+
+        $openOrders = $orders->filter(fn (PrintOrder $order) => ! in_array(
+            $order->status instanceof PrintOrderStatus ? $order->status->value : $order->status,
+            [PrintOrderStatus::Completed->value, PrintOrderStatus::Cancelled->value],
+            true
+        ));
+        $now = Carbon::now('Africa/Accra');
+        $overdueOrders = $openOrders->filter(function (PrintOrder $order) use ($now): bool {
+            $deadline = $order->confirmed_deadline_at ?? $order->requested_deadline_at;
+
+            return $deadline !== null && $deadline->lt($now->copy()->startOfDay());
+        });
 
         $busiestDays = $orders
             ->groupBy(fn (PrintOrder $o) => $o->created_at?->timezone('Africa/Accra')->format('D') ?? '—')
@@ -85,24 +124,34 @@ class ShopInsightsService
         $topCustomers = Customer::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
             ->whereIn('id', $customerIds)
-            ->withCount(['printOrders' => function ($q) use ($shop, $from, $to): void {
+            ->withCount(['printOrders' => function ($q) use ($shop, $from, $to, $branchId): void {
                 $q->withoutGlobalScopes()
                     ->where('tenant_id', $shop->id)
                     ->whereBetween('created_at', [$from, $to]);
+
+                if ($branchId !== null) {
+                    $q->where('branch_id', $branchId);
+                }
             }])
             ->orderByDesc('print_orders_count')
             ->limit(10)
             ->get();
 
-        $branchComparison = PrintOrder::withoutGlobalScopes()
+        $branchComparisonQuery = PrintOrder::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->whereBetween('created_at', [$from, $to])
+            ->whereBetween('created_at', [$from, $to]);
+
+        if ($branchId !== null) {
+            $branchComparisonQuery->where('branch_id', $branchId);
+        }
+
+        $branchComparison = $branchComparisonQuery
             ->get(['branch_id', 'quoted_amount'])
             ->groupBy('branch_id')
-            ->map(function (Collection $rows, $branchId) {
+            ->map(function (Collection $rows, $groupedBranchId) {
                 return (object) [
-                    'branch_id' => $branchId,
-                    'branch' => $branchId ? Branch::withoutGlobalScopes()->find($branchId) : null,
+                    'branch_id' => $groupedBranchId,
+                    'branch' => $groupedBranchId ? Branch::withoutGlobalScopes()->find($groupedBranchId) : null,
                     'orders_count' => $rows->count(),
                     'quoted_sum' => (float) $rows->sum(fn ($row) => (float) ($row->quoted_amount ?? 0)),
                 ];
@@ -124,8 +173,12 @@ class ShopInsightsService
             'on_time_rate' => $onTimeEligible->count() > 0
                 ? round(($onTime->count() / $onTimeEligible->count()) * 100, 1)
                 : null,
+            'orders_trend' => $ordersTrend,
             'by_job_type' => $byJob,
             'by_payment_method' => $byMethod,
+            'by_payment_method_amount' => $byMethodAmount,
+            'orders_in_progress' => $openOrders->count(),
+            'orders_overdue' => $overdueOrders->count(),
             'busiest_days' => $busiestDays,
             'top_customers' => $topCustomers,
             'branch_comparison' => $branchComparison,
@@ -149,5 +202,95 @@ class ShopInsightsService
             ],
             default => [$now->copy()->startOfMonth(), $now->copy()->endOfMonth(), 'This month'],
         };
+    }
+
+    /**
+     * @param  Collection<int, PrintOrder>  $orders
+     * @return array{labels: list<string>, received: list<int>, completed: list<int>, bucket: string}
+     */
+    private function ordersTrend(Collection $orders, Carbon $from, Carbon $to, string $period): array
+    {
+        if ($to->lt($from)) {
+            return ['labels' => [], 'received' => [], 'completed' => [], 'bucket' => 'day'];
+        }
+
+        $days = (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay());
+        $bucket = match (true) {
+            $period === 'today' => 'hour',
+            $period === 'custom' && $days > 180 => 'month',
+            $period === 'custom' && $days > 62 => 'week',
+            default => 'day',
+        };
+
+        $start = $this->trendBucket($from->copy()->timezone('Africa/Accra'), $bucket);
+        $end = $this->trendBucket($to->copy()->timezone('Africa/Accra'), $bucket);
+        $buckets = [];
+        $cursor = $start->copy();
+
+        while ($cursor->lte($end)) {
+            $key = $this->trendBucketKey($cursor, $bucket);
+            $buckets[$key] = [
+                'label' => $cursor->format(match ($bucket) {
+                    'hour' => 'g A',
+                    'month' => 'M Y',
+                    default => 'M j',
+                }),
+                'received' => 0,
+                'completed' => 0,
+            ];
+
+            match ($bucket) {
+                'hour' => $cursor->addHour(),
+                'week' => $cursor->addWeek(),
+                'month' => $cursor->addMonth(),
+                default => $cursor->addDay(),
+            };
+        }
+
+        foreach ($orders as $order) {
+            if ($order->created_at === null) {
+                continue;
+            }
+
+            $createdAt = $order->created_at->copy()->timezone('Africa/Accra');
+            $key = $this->trendBucketKey($this->trendBucket($createdAt, $bucket), $bucket);
+
+            if (! isset($buckets[$key])) {
+                continue;
+            }
+
+            $buckets[$key]['received']++;
+
+            if ($order->status === PrintOrderStatus::Completed || $order->status === PrintOrderStatus::Completed->value) {
+                $buckets[$key]['completed']++;
+            }
+        }
+
+        return [
+            'labels' => array_column($buckets, 'label'),
+            'received' => array_column($buckets, 'received'),
+            'completed' => array_column($buckets, 'completed'),
+            'bucket' => $bucket,
+        ];
+    }
+
+    private function trendBucket(Carbon $date, string $bucket): Carbon
+    {
+        return match ($bucket) {
+            'hour' => $date->startOfHour(),
+            'week' => $date->startOfWeek(Carbon::MONDAY),
+            'month' => $date->startOfMonth(),
+            default => $date->startOfDay(),
+        };
+    }
+
+    private function trendBucketKey(Carbon $date, string $bucket): string
+    {
+        return $date->format(match ($bucket) {
+            'hour' => 'Y-m-d H',
+            'week' => 'o-W',
+            'month' => 'Y-m',
+            default => 'Y-m-d',
+        });
     }
 }

@@ -1,7 +1,10 @@
 @extends('layouts.app')
 @section('title', 'Cashier · '.config('app.name'))
 @section('content')
-    <h1 class="mb-6 text-2xl font-semibold">Cashier</h1>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold">Cashier</h1>
+        <a class="btn btn-secondary w-full sm:w-auto" href="{{ route('growth.cashier.payments') }}">Weekly payments</a>
+    </div>
     <section class="mb-6 rounded-xl border border-border bg-card p-5">
         <h2 class="text-sm font-semibold uppercase text-muted">Payments to confirm</h2>
         <ul class="mt-3 space-y-2 text-sm">

@@ -5,20 +5,19 @@
     use App\Support\RelataLabels;
     $tabs = [
         'details' => 'Details',
-        'files' => 'Files',
-        'payments' => 'Payments',
-        'proofs' => 'Proofs',
-        'history' => 'History',
     ];
-    if (! ($needsProofs ?? false)) {
-        unset($tabs['proofs']);
+    if ($showFiles ?? true) {
+        $tabs['files'] = 'Files';
+    }
+    if (($needsProofs ?? false) && ! auth()->user()?->hasRole(\App\Enums\RoleSlug::Cashier)) {
+        $tabs['proofs'] = 'Proofs';
     }
 @endphp
 
 @section('title', ($order->reference ?? 'Order').' · '.config('app.name'))
 
 @section('content')
-    <div class="sticky top-14 z-10 mb-4 rounded-xl border border-border bg-card/95 p-4 shadow-sm backdrop-blur">
+    <div class="relative z-10 mb-4 rounded-xl border border-border bg-card/95 p-4 shadow-sm lg:sticky lg:top-20 lg:backdrop-blur">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
                 <p class="text-xs uppercase tracking-wide text-muted">Order</p>
@@ -32,17 +31,28 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="rounded-full border border-border bg-surface px-3 py-1 text-sm">{{ $order->status?->label() }}</span>
-                <span class="rounded-full border border-border bg-surface px-3 py-1 text-sm">{{ ucfirst((string) $order->payment_status) }}</span>
                 <span class="rounded-full border border-border bg-surface px-3 py-1 text-sm">
                     {{ $order->confirmed_deadline_at ? RelataDate::friendly($order->confirmed_deadline_at) : 'Deadline not confirmed' }}
                 </span>
-                @if (! empty($whatsappUrl))
-                    <a class="btn btn-secondary" href="{{ $whatsappUrl }}" target="_blank" rel="noopener">WhatsApp</a>
-                @endif
             </div>
         </div>
     </div>
 
+    @can('managePayments', $order)
+        <section class="mb-6 rounded-xl border border-border bg-surface p-4" aria-label="Payment status summary">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <dl class="grid flex-1 grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    <div><dt class="text-xs text-muted">Order total</dt><dd class="mt-1 font-medium">{{ $order->quoted_amount !== null ? 'GH₵ '.number_format((float) $order->quoted_amount, 2) : 'Not set' }}</dd></div>
+                    <div><dt class="text-xs text-muted">Amount paid</dt><dd class="mt-1 font-medium">GH₵ {{ $order->amountPaidFormatted() }}</dd></div>
+                    <div><dt class="text-xs text-muted">Outstanding</dt><dd class="mt-1 font-medium">GH₵ {{ $order->balanceDue() }}</dd></div>
+                    <div><dt class="text-xs text-muted">Payment status</dt><dd class="mt-1 font-medium">{{ ucfirst((string) $order->payment_status) }}</dd></div>
+                </dl>
+                <a class="btn btn-secondary" href="{{ route('payments.record.order', $order) }}">Record payment</a>
+            </div>
+        </section>
+    @endcan
+
+    @if (! auth()->user()?->hasRole(\App\Enums\RoleSlug::Designer) && ! auth()->user()?->hasRole(\App\Enums\RoleSlug::Cashier))
     <section class="form-section mb-6" aria-labelledby="next-step-heading">
         <header class="form-section__header">
             <h2 id="next-step-heading">Next step</h2>
@@ -80,30 +90,35 @@
             </div>
             <div>
                 <h3 class="mb-2 text-sm font-semibold text-muted">Confirm pickup time</h3>
+                @can('confirmDeadline', $order)
                 <form method="post" action="{{ route('orders.confirm-deadline', $order) }}" class="space-y-2">
                     @csrf
                     <input type="datetime-local" name="confirmed_deadline_at" required class="crm-input" value="{{ old('confirmed_deadline_at', $order->confirmed_deadline_at?->format('Y-m-d\TH:i')) }}">
                     <button class="btn btn-secondary" type="submit">Confirm time</button>
                 </form>
+                @endcan
             </div>
             <div>
                 <h3 class="mb-2 text-sm font-semibold text-muted">Confirm price</h3>
+                @can('confirmPrice', $order)
                 <form method="post" action="{{ route('orders.confirm-price', $order) }}" class="space-y-2">
                     @csrf
                     <input type="number" step="0.01" min="0" name="quoted_amount" required class="crm-input" value="{{ old('quoted_amount', $order->quoted_amount) }}" placeholder="0.00">
                     <button class="btn btn-secondary" type="submit">Confirm price</button>
                 </form>
+                @endcan
             </div>
         </div>
     </section>
+    @endif
 
-    <div class="mb-4 border-b border-border" role="tablist" aria-label="Order sections" data-order-tabs>
+    <div class="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Order sections" data-order-tabs>
         @foreach ($tabs as $id => $label)
             <button
                 type="button"
                 role="tab"
                 id="tab-{{ $id }}"
-                class="order-tab px-4 py-2 text-sm font-medium text-secondary hover:text-primary data-[active=true]:border-b-2 data-[active=true]:border-accent data-[active=true]:text-primary"
+                class="order-tab inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium text-secondary hover:text-primary data-[active=true]:border-b-2 data-[active=true]:border-accent data-[active=true]:text-primary sm:px-4"
                 data-tab="{{ $id }}"
                 aria-controls="panel-{{ $id }}"
                 aria-selected="{{ $loop->first ? 'true' : 'false' }}"

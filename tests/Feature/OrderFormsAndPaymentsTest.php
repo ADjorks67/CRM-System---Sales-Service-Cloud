@@ -121,7 +121,7 @@ test('staff can record partial payments and balance stays accurate', function ()
     ]);
 
     $this->actingAs($staff)
-        ->post(route('orders.payments.store', $order), [
+        ->post(route('payments.record.store', $order), [
             'amount' => 40,
             'method' => 'cash',
             'reference' => 'RCPT-1',
@@ -142,7 +142,7 @@ test('staff can record partial payments and balance stays accurate', function ()
         ->and($payment->notes)->toBe('Deposit');
 
     $this->actingAs($staff)
-        ->post(route('orders.payments.store', $order), [
+        ->post(route('payments.record.store', $order), [
             'amount' => 60,
             'method' => 'mobile_money',
         ])
@@ -162,7 +162,7 @@ test('guest cannot record staff payments', function (): void {
         'quoted_amount' => 50,
     ]);
 
-    $this->post(route('orders.payments.store', $order), [
+    $this->post(route('payments.record.store', $order), [
         'amount' => 50,
         'method' => 'cash',
     ])->assertRedirect(route('login'));
@@ -177,7 +177,7 @@ test('staff from another shop cannot record payment', function (): void {
     ]);
 
     $this->actingAs($intruder)
-        ->post(route('orders.payments.store', $order), [
+        ->post(route('payments.record.store', $order), [
             'amount' => 80,
             'method' => 'cash',
         ])
@@ -261,7 +261,7 @@ test('order is not marked paid until recorded payments cover the quote', functio
     ]);
 
     $this->actingAs($staff)
-        ->post(route('orders.payments.store', $order), [
+        ->post(route('payments.record.store', $order), [
             'amount' => 74.99,
             'method' => 'cash',
         ])

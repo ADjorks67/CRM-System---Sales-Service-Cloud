@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: CRM Sales Cloud API
+  title: Relata API
   version: 1.0.0
   description: REST API v1 for Leads, Accounts, Contacts, Opportunities, and Cases (SRS §8.3).
 servers:

@@ -28,7 +28,7 @@
                 <li>{{ $checklist['payment'] ? '✓' : '○' }} MoMo payment details — <a class="text-accent underline" href="{{ route('shop.settings.edit') }}">Settings</a></li>
                 <li>{{ ! empty($checklist['prices']) ? '✓' : '○' }} Price list — <a class="text-accent underline" href="{{ route('price-list.edit') }}">Prices</a></li>
                 @if ($orderUrl)
-                    <li>○ Printable QR poster — open the order link and use your browser print dialog</li>
+                    <li>○ Printable QR poster — <a class="text-accent underline" href="{{ route('shop.qr-poster') }}" target="_blank" rel="noopener">Open poster</a></li>
                 @endif
             </ul>
         </section>
@@ -78,6 +78,37 @@
             <dd>GH₵ {{ number_format((float) ($money['outstanding'] ?? 0), 2) }}</dd>
         </div>
     </dl>
+
+    <section class="mb-6 rounded-[var(--radius-md)] border border-border bg-card p-5 shadow-[var(--shadow-1)]">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-muted">Follow-up reminders</h2>
+        @if (($reminders ?? collect())->isEmpty())
+            <p class="mt-4 text-sm text-secondary">No reminders due. Add them from a customer profile.</p>
+        @else
+            <ul class="mt-4 divide-y divide-border">
+                @foreach ($reminders as $reminder)
+                    <li class="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+                        <div>
+                            <p class="font-medium text-text">
+                                @if ($reminder->customer)
+                                    <a class="text-accent underline" href="{{ route('customers.show', $reminder->customer) }}">{{ $reminder->customer->name }}</a>
+                                @else
+                                    Customer
+                                @endif
+                            </p>
+                            <p class="text-secondary">{{ $reminder->message }}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-secondary">{{ $reminder->due_at ? \App\Support\RelataDate::friendly($reminder->due_at) : 'Due soon' }}</span>
+                            <form method="post" action="{{ route('customers.reminders.complete', $reminder) }}">
+                                @csrf
+                                <button class="btn btn-secondary" type="submit">Done</button>
+                            </form>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
 
     @php
         $sections = [
@@ -134,7 +165,10 @@
     const el = document.querySelector('[data-today-new-count]');
     if (!el) return;
     const url = @json(route('today.poll'));
-    setInterval(async () => {
+    let timer = null;
+
+    const poll = async () => {
+        if (document.hidden) return;
         try {
             const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
             if (!res.ok) return;
@@ -143,7 +177,27 @@
                 el.textContent = data.new_request_count + ' new request' + (data.new_request_count === 1 ? '' : 's');
             }
         } catch (e) {}
-    }, 10000);
+    };
+
+    const start = () => {
+        if (timer) return;
+        timer = setInterval(poll, 10000);
+    };
+    const stop = () => {
+        if (!timer) return;
+        clearInterval(timer);
+        timer = null;
+    };
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stop();
+        else {
+            poll();
+            start();
+        }
+    });
+
+    start();
 })();
 </script>
 @endpush

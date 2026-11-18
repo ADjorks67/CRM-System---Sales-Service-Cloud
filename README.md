@@ -1,58 +1,91 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Relata
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Relata is a SaaS CRM designed specifically for printing shops. It helps shop owners and staff manage customers, orders, artwork, production, payments, deadlines, and collections in one workspace.
 
-## About Laravel
+## Features
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Customer records and order intake, including artwork and job details.
+- Order status, production, deadlines, payment records, and collections.
+- Shop operations including branches, team access, insights, quotations, invoices, and subscription billing.
+- Additional CRM workflows for leads, accounts, contacts, opportunities, cases, tasks, calendar events, reports, and dashboards.
+- Public order request and tracking experiences for a shop's customers.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Available features vary by role and subscription plan.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Intended users
 
-## Learning Laravel
+Printing-shop owners and staff use Relata to manage customer and shop work. Customers can submit order requests and track progress without creating a Relata account.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Technology
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.3+ and Laravel 13
+- PostgreSQL
+- Blade templates, HTML, CSS, and vanilla JavaScript
+- Vite and Tailwind CSS for frontend assets
+- Pest for automated tests
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Local development
 
-## Agentic Development
+### Prerequisites
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+- PHP 8.3 or later and Composer
+- Node.js and npm
+- A running PostgreSQL server and a database/user configured for the application
 
-```bash
-composer require laravel/boost --dev
+### Setup
 
-php artisan boost:install
+In PowerShell, from the project directory:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Edit `.env` and set `APP_URL` and the PostgreSQL connection values (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`) for your local environment. The example uses PostgreSQL on `127.0.0.1:5432` with database `crm_database`.
 
-## Contributing
+Then install dependencies, create the application key, build frontend assets, and run migrations:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```powershell
+composer install
+php artisan key:generate
+npm install --ignore-scripts
+npm run build
+php artisan migrate
+```
 
-## Code of Conduct
+Do not commit `.env` or put production credentials in source control.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Run the application
 
-## Security Vulnerabilities
+Run the app, queue listener, and Vite development server together:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```powershell
+composer run dev
+```
 
-## License
+Alternatively, run `php artisan serve`, `php artisan queue:listen --tries=1 --timeout=0`, and `npm run dev` in separate terminals. The application is served locally by Laravel; use the URL printed by `php artisan serve`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Database changes
+
+Create and apply migrations using Artisan. For a fresh local database, run:
+
+```powershell
+php artisan migrate
+```
+
+## Automated tests
+
+The test environment is configured in `phpunit.xml` to use PostgreSQL database `crm_testing` on port `5432`. Create/configure that test database and its credentials before running the suite.
+
+Run the automated tests with either command:
+
+```powershell
+php artisan test
+```
+
+or:
+
+```powershell
+composer test
+```
+
+The Composer test script clears Laravel's configuration cache before running the tests.

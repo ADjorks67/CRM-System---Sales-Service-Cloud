@@ -8,12 +8,14 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\UserAccountCreatedNotification;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\PasswordHistoryService;
 use App\Support\ListQuery;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -85,9 +87,12 @@ class UserController extends Controller
         $user->forceFill(['must_change_password' => true])->save();
         $this->passwordHistory->store($user, $plainPassword);
 
+        $token = Password::broker()->createToken($user);
+        $user->notify(new UserAccountCreatedNotification($token, $plainPassword));
+
         return redirect()
             ->route('users.index')
-            ->with('success', 'User created successfully.');
+            ->with('success', 'User created. A password setup email was sent.');
     }
 
     public function show(User $user): View

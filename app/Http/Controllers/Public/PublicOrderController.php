@@ -35,7 +35,9 @@ class PublicOrderController extends Controller
         return view('public.orders.create', [
             'shop' => $company,
             'branch' => $company->primaryBranch(),
-            'availableSlots' => $slots->availableSlots($company),
+            'slotCalendar' => $slots->calendarDays($company, 14),
+            'shopContact' => $company->phone
+                ?: (($company->settings['momo_number'] ?? null) ?: null),
             'priceList' => $priceList,
         ]);
     }

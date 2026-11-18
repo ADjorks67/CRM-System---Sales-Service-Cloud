@@ -1,4 +1,4 @@
-# CRM System - Build and Implementation Plan
+# Relata - Project Plan
 
 **Team:** 2 developers (Dev A, Dev B) working in parallel through GitHub
 **Source of truth:** CRM Requirements Specification v1.0 (SRS)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Growth;
 
+use App\Enums\RoleSlug;
 use App\Http\Controllers\Controller;
 use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
@@ -25,6 +26,11 @@ class OrderAssignmentController extends Controller
         if ($assigneeId !== null) {
             $assignee = User::query()->findOrFail($assigneeId);
             abort_unless((int) $assignee->company_id === (int) $order->tenant_id, 403);
+            if (! $request->user()->isShopOwner()) {
+                abort_unless((int) $assignee->branch_id === (int) $order->branch_id, 403);
+            }
+            abort_unless($assignee->branch_id === null || (int) $assignee->branch_id === (int) $order->branch_id, 403);
+            abort_if($assignee->hasRole(RoleSlug::ShopOwner), 422);
         }
 
         $order->forceFill(['assigned_to_user_id' => $assigneeId])->save();

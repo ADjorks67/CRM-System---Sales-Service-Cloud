@@ -32,6 +32,7 @@ test('password can be reset with valid token', function () {
     $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
+        'must_change_password' => true,
     ]);
 
     $token = Password::createToken($user);
@@ -43,7 +44,25 @@ test('password can be reset with valid token', function () {
         'password_confirmation' => 'Password2!',
     ])->assertRedirect(route('login'));
 
-    expect(Hash::check('Password2!', $user->fresh()->password))->toBeTrue();
+    $fresh = $user->fresh();
+    expect(Hash::check('Password2!', $fresh->password))->toBeTrue()
+        ->and($fresh->must_change_password)->toBeFalse();
+});
+
+test('password reset link works even when another user is already signed in', function () {
+    $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
+    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+        'email' => 'rep@example.com',
+    ]);
+
+    $token = Password::createToken($user);
+
+    $this->actingAs($admin)
+        ->get(route('password.reset', ['token' => $token, 'email' => 'rep@example.com']))
+        ->assertOk()
+        ->assertSee('Reset password', false);
+
+    $this->assertGuest();
 });
 
 test('password reset rejects reuse of last five passwords', function () {

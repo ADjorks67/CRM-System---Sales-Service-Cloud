@@ -1,5 +1,5 @@
 @props([
-    'brand' => config('app.name', 'CRM System'),
+    'brand' => config('app.name', 'Relata'),
 ])
 
 @php
@@ -31,21 +31,34 @@
         }
     }
 
+    $isBranchManager = $user?->hasRole(RoleSlug::BranchManager) ?? false;
+    $canViewInsights = $isOwner || ($hasGrowth && $isBranchManager);
+    $canOpenTeam = $hasGrowth && ($isOwner || $isBranchManager);
+    $canOpenUsers = $isOwner && ! $hasGrowth;
+    $isShopAssistant = $user?->hasRole(RoleSlug::ShopAssistant) ?? false;
+    $canViewCustomers = $isOwner || $isShopAssistant || ($hasGrowth && ($isBranchManager || $user?->hasRole(RoleSlug::Designer) || $user?->hasRole(RoleSlug::Production) || $user?->hasRole(RoleSlug::Cashier)));
+    $canOpenPayments = ! $hasGrowth && ($isOwner || $isShopAssistant);
+
     $navGroups = $isRelataShop
         ? [
             'Shop' => array_values(array_filter([
-                ['label' => 'Orders', 'route' => 'orders.index', 'match' => 'orders.*', 'icon' => 'opportunities'],
-                ['label' => 'Customers', 'route' => 'customers.index', 'match' => 'customers.*', 'icon' => 'contacts'],
-                $isOwner ? ['label' => 'Insights', 'route' => 'insights.index', 'match' => 'insights.*', 'icon' => 'reports'] : null,
-                $isOwner ? ['label' => 'Branches', 'route' => 'branches.index', 'match' => 'branches.*', 'icon' => 'accounts'] : null,
-                $hasGrowth && ($isOwner || $user->hasRole(RoleSlug::BranchManager))
-                    ? ['label' => 'Quotations', 'route' => 'quotations.index', 'match' => 'quotations.*', 'icon' => 'reports', 'growth' => true]
+                ['label' => 'Orders', 'route' => 'orders.index', 'match' => 'orders.*', 'icon' => 'package'],
+                $canViewCustomers ? ['label' => 'Customers', 'route' => 'customers.index', 'match' => 'customers.*', 'icon' => 'contacts'] : null,
+                $canOpenPayments ? ['label' => 'Payments', 'route' => 'payments.index', 'match' => 'payments.*', 'icon' => 'credit-card'] : null,
+                $canOpenPayments ? ['label' => 'History', 'route' => 'history.index', 'match' => 'history.*', 'icon' => 'clock'] : null,
+                $canViewInsights ? ['label' => 'Insights', 'route' => 'insights.index', 'match' => 'insights.*', 'icon' => 'reports'] : null,
+                $canOpenUsers ? ['label' => 'Users', 'route' => 'users.index', 'match' => 'users.*', 'icon' => 'users'] : null,
+                $canOpenTeam ? ['label' => 'Team', 'route' => 'team.index', 'match' => 'team.*', 'icon' => 'users', 'growth' => true] : null,
+                $isOwner ? ['label' => 'Branches', 'route' => 'branches.index', 'match' => 'branches.*', 'icon' => 'git-branch'] : null,
+                $hasGrowth && $isOwner
+                    ? ['label' => 'Quotations', 'route' => 'quotations.index', 'match' => 'quotations.*', 'icon' => 'file-text', 'growth' => true]
                     : null,
-                $hasGrowth && ($isOwner || $user->hasRole(RoleSlug::BranchManager) || $user->hasRole(RoleSlug::Cashier))
-                    ? ['label' => 'Invoices', 'route' => 'invoices.index', 'match' => 'invoices.*', 'icon' => 'reports', 'growth' => true]
+                $hasGrowth && $isOwner
+                    ? ['label' => 'Invoices', 'route' => 'invoices.index', 'match' => 'invoices.*', 'icon' => 'receipt', 'growth' => true]
                     : null,
-                $isOwner ? ['label' => 'Billing', 'route' => 'billing.index', 'match' => 'billing.*', 'icon' => 'dashboards'] : null,
+                $isOwner ? ['label' => 'Billing', 'route' => 'billing.index', 'match' => 'billing.*', 'icon' => 'credit-card'] : null,
                 $isOwner ? ['label' => 'Settings', 'route' => 'shop.settings.edit', 'match' => ['shop.settings.*', 'setup.wizard*', 'price-list.*'], 'icon' => 'settings'] : null,
+                $isShopAssistant && ! $hasGrowth ? ['label' => 'Settings', 'route' => 'account.settings.edit', 'match' => 'account.settings.*', 'icon' => 'settings'] : null,
             ])),
         ]
         : [
@@ -93,7 +106,7 @@
 
     <nav class="sidebar-nav" aria-label="Primary">
         <div class="nav-section">
-            <p class="crm-nav-label">Core</p>
+            <p class="crm-nav-label">Workspace</p>
             <ul>
                 @php $homeActive = $isActive($homeItem['match']); @endphp
                 <li>

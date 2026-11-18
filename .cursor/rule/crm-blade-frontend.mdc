@@ -1,5 +1,5 @@
 ---
-description: Legacy Sales Cloud Blade notes — prefer relata-blade-frontend.mdc for Relata work
+description: Legacy Sales Cloud Blade reference; Relata is the active product
 globs:
   - "resources/views/**/*.blade.php"
   - "resources/js/**/*.js"
@@ -7,7 +7,7 @@ globs:
 alwaysApply: false
 ---
 # FRONTEND: BLADE + HTML + CSS + VANILLA JS (no Vue/Inertia/React)
-> Relata product UI rules live in `relata-blade-frontend.mdc` and `docs/Relata_Product_Specification.md`.
+> Relata is the active product. This legacy Sales Cloud guide is retained for technical context only; follow `relata-blade-frontend.mdc` and `docs/Relata_Product_Specification.md` for current Relata UI work.
 - Layout: `resources/views/layouts/app.blade.php` (header, global search, primary tabs, content, toasts).
   Pages use `@extends`/`@section`; reusable UI uses Blade components in `resources/views/components/`
   (`<x-data-table>`, `<x-form-field>`, `<x-modal>`, `<x-related-list>`, `<x-stage-path>`, `<x-toast>`).

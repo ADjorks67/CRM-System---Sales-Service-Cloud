@@ -11,9 +11,24 @@
         <a href="{{ route('orders.manual.create') }}" class="btn btn-primary">New walk-in order</a>
     </div>
 
+    <nav class="mb-5 flex gap-2 overflow-x-auto border-b border-border" aria-label="Order workflows">
+        @foreach ($workflows as $key => $label)
+            <a
+                href="{{ route('orders.index', array_merge(request()->except(['page', 'workflow']), ['workflow' => $key])) }}"
+                @class([
+                    'shrink-0 border-b-2 px-3 py-3 text-sm font-medium',
+                    'border-accent text-primary' => $workflow === $key,
+                    'border-transparent text-secondary hover:text-primary' => $workflow !== $key,
+                ])
+                @if ($workflow === $key) aria-current="page" @endif
+            >{{ $label }}</a>
+        @endforeach
+    </nav>
+
     <form method="get" class="mb-4 flex flex-wrap gap-3">
-        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search reference, name, phone" class="min-h-11 min-w-[16rem] rounded border border-border bg-page px-3 text-sm">
-        <select name="status" class="min-h-11 rounded border border-border bg-page px-3 text-sm">
+        <input type="hidden" name="workflow" value="{{ $workflow }}">
+        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search reference, customer ID, name or phone" class="min-h-11 w-full min-w-0 rounded border border-border bg-page px-3 text-sm sm:w-auto sm:min-w-[16rem]">
+        <select name="status" class="min-h-11 w-full rounded border border-border bg-page px-3 text-sm sm:w-auto">
             <option value="">All statuses</option>
             @foreach ($statuses as $status)
                 <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
@@ -42,7 +57,15 @@
                             <td class="px-3 py-3">
                                 <a class="font-medium text-accent underline" href="{{ route('orders.show', $order) }}">{{ $order->reference }}</a>
                             </td>
-                            <td class="px-3 py-3">{{ $order->customer?->name }}<div class="text-muted">{{ $order->customer?->phone }}</div></td>
+                            <td class="px-3 py-3">
+                                {{ $order->customer?->name }}
+                                @if ($order->customer)
+                                    <div class="text-xs text-muted">
+                                        <a class="hover:text-primary hover:underline" href="{{ route('customers.show', $order->customer) }}">Customer #{{ $order->customer->id }}</a>
+                                    </div>
+                                @endif
+                                <div class="text-muted">{{ $order->customer?->phone }}</div>
+                            </td>
                             <td class="px-3 py-3">{{ $order->status?->label() }}</td>
                             <td class="px-3 py-3">{{ ucfirst($order->payment_status) }}</td>
                             <td class="px-3 py-3 text-secondary">{{ $order->next_action }}</td>

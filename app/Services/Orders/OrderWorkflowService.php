@@ -3,6 +3,7 @@
 namespace App\Services\Orders;
 
 use App\Enums\PrintOrderStatus;
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
@@ -144,6 +145,47 @@ class OrderWorkflowService
             'to_status' => $order->status,
             'changed_by_user_id' => $actor->id,
             'note' => 'Confirmed price: GH₵ '.number_format($amount, 2),
+        ]);
+
+        return $order->refresh();
+    }
+
+    /**
+     * Move an order to another live branch in the same shop (RL-BRN-002).
+     */
+    public function transferBranch(PrintOrder $order, Branch $toBranch, User $actor): PrintOrder
+    {
+        if ((int) $toBranch->tenant_id !== (int) $order->tenant_id) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'That branch does not belong to this shop.',
+            ]);
+        }
+
+        if (! $toBranch->isLive()) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'Orders can only move to a live branch.',
+            ]);
+        }
+
+        if ((int) $order->branch_id === (int) $toBranch->id) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'The order is already at that branch.',
+            ]);
+        }
+
+        $from = Branch::query()->find($order->branch_id);
+        $fromName = $from?->name ?? 'previous branch';
+        $toName = $toBranch->name;
+
+        $order->forceFill(['branch_id' => $toBranch->id])->save();
+
+        OrderStatusHistory::query()->create([
+            'tenant_id' => $order->tenant_id,
+            'print_order_id' => $order->id,
+            'from_status' => $order->status,
+            'to_status' => $order->status,
+            'changed_by_user_id' => $actor->id,
+            'note' => "Transferred from {$fromName} to {$toName}",
         ]);
 
         return $order->refresh();

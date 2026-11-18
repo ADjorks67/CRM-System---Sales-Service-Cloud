@@ -4,7 +4,10 @@
     <h1 class="mb-2 text-2xl font-semibold">Shop settings</h1>
     @if ($orderUrl)
         <p class="mb-4 text-sm">Public order link: <a class="text-accent underline break-all" href="{{ $orderUrl }}">{{ $orderUrl }}</a></p>
-        <p class="mb-6"><a class="btn" href="{{ $orderUrl }}" target="_blank">Open / print QR page</a></p>
+        <p class="mb-6 flex flex-wrap gap-2">
+            <a class="btn btn-secondary" href="{{ $orderUrl }}" target="_blank" rel="noopener">Open order form</a>
+            <a class="btn btn-primary" href="{{ route('shop.qr-poster') }}" target="_blank" rel="noopener">Print QR poster</a>
+        </p>
     @endif
 
     <form method="post" action="{{ route('shop.settings.update') }}" class="form-section max-w-2xl space-y-4">
@@ -36,8 +39,8 @@
             <legend class="text-sm font-semibold uppercase tracking-wide text-muted">Upfront deposits by job type</legend>
             <p class="text-sm text-secondary">You decide which jobs need a deposit before production. Leave blank to use the default.</p>
             <x-form-field name="deposit_percent" label="Default deposit percent" type="number" :value="old('deposit_percent', $settings['deposit_percent'] ?? '')" help="Used when a job type has no specific rule." />
-            <label class="flex items-start gap-2 text-sm">
-                <input type="checkbox" name="require_proof_approval_before_production" value="1" class="mt-1"
+            <label class="flex min-h-11 items-start gap-2 text-sm">
+                <input type="checkbox" name="require_proof_approval_before_production" value="1" class="mt-1 size-4"
                     @checked(old('require_proof_approval_before_production', $settings['require_proof_approval_before_production'] ?? false))>
                 <span>Require customer-approved proof before production (also enforced when proofs already exist on the order).</span>
             </label>
@@ -53,21 +56,104 @@
 
         <fieldset class="space-y-4 border-t border-border pt-4">
             <legend class="text-sm font-semibold uppercase tracking-wide text-muted">Email notifications (Growth)</legend>
-            <label class="flex items-center gap-2 text-sm">
+            <label class="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" name="email_notifications_enabled" value="1" class="size-4" @checked(old('email_notifications_enabled', $settings['email_notifications_enabled'] ?? false))>
                 Send controlled customer emails (quotation, proof, ready for collection). Never attaches artwork.
             </label>
             <x-form-field name="test_email" label="Send test email to" type="email" :value="old('test_email', auth()->user()->email)" />
-            <label class="flex items-center gap-2 text-sm">
+            <label class="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" name="send_test_email" value="1" class="size-4">
                 Also send a test email when saving
             </label>
         </fieldset>
 
-        <div>
-            <label class="form-label" for="opening_hours">Opening hours / slot notes</label>
-            <textarea id="opening_hours" name="opening_hours" rows="3" class="crm-input min-h-[5rem] py-2">{{ old('opening_hours', $settings['opening_hours'] ?? '') }}</textarea>
-        </div>
+        <fieldset class="space-y-3 border-t border-border pt-4">
+            <legend class="text-sm font-semibold uppercase tracking-wide text-muted">Opening hours</legend>
+            <p class="text-sm text-secondary">Set which days you are open and the hours customers can request pickup.</p>
+
+            <div class="space-y-2">
+                @foreach ($openingHourDays as $dayKey => $dayLabel)
+                    @php
+                        $day = $openingHoursSchedule[$dayKey] ?? ['open' => false, 'opens_at' => null, 'closes_at' => null];
+                        $isOpen = (bool) old("opening_hours_schedule.$dayKey.open", $day['open'] ?? false);
+                    @endphp
+                    <div
+                        class="rounded-lg border border-border bg-surface px-3 py-3"
+                        data-opening-day="{{ $dayKey }}"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="min-w-[6.5rem] text-sm font-medium text-primary">{{ $dayLabel }}</p>
+                            <label class="flex min-h-11 items-center gap-2 text-sm">
+                                <input
+                                    type="hidden"
+                                    name="opening_hours_schedule[{{ $dayKey }}][open]"
+                                    value="0"
+                                >
+                                <input
+                                    type="checkbox"
+                                    name="opening_hours_schedule[{{ $dayKey }}][open]"
+                                    value="1"
+                                    class="size-4 rounded border-border"
+                                    data-opening-toggle
+                                    @checked($isOpen)
+                                >
+                                <span>Open</span>
+                            </label>
+                        </div>
+
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2" data-opening-times @if (! $isOpen) hidden @endif>
+                            <div>
+                                <label class="form-label" for="opens_at_{{ $dayKey }}">Opens</label>
+                                <input
+                                    id="opens_at_{{ $dayKey }}"
+                                    type="time"
+                                    name="opening_hours_schedule[{{ $dayKey }}][opens_at]"
+                                    value="{{ old("opening_hours_schedule.$dayKey.opens_at", $day['opens_at'] ?? '08:00') }}"
+                                    class="crm-input"
+                                    @disabled(! $isOpen)
+                                >
+                                @error("opening_hours_schedule.$dayKey.opens_at")
+                                    <p class="form-error">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <div>
+                                <label class="form-label" for="closes_at_{{ $dayKey }}">Closes</label>
+                                <input
+                                    id="closes_at_{{ $dayKey }}"
+                                    type="time"
+                                    name="opening_hours_schedule[{{ $dayKey }}][closes_at]"
+                                    value="{{ old("opening_hours_schedule.$dayKey.closes_at", $day['closes_at'] ?? '18:00') }}"
+                                    class="crm-input"
+                                    @disabled(! $isOpen)
+                                >
+                                @error("opening_hours_schedule.$dayKey.closes_at")
+                                    <p class="form-error">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <p class="mt-2 text-sm text-secondary" data-opening-closed-label @if ($isOpen) hidden @endif>
+                            Closed this day
+                        </p>
+                    </div>
+                @endforeach
+            </div>
+
+            <div>
+                <label class="form-label" for="opening_hours_notes">Opening hours notes</label>
+                <textarea
+                    id="opening_hours_notes"
+                    name="opening_hours_notes"
+                    rows="3"
+                    class="crm-input min-h-[5rem] py-2"
+                    placeholder="Orders received after 5pm will be handled the next working day."
+                >{{ $openingHoursNotes }}</textarea>
+                @error('opening_hours_notes')
+                    <p class="form-error">{{ $message }}</p>
+                @enderror
+            </div>
+        </fieldset>
+
         <div>
             <label class="form-label" for="whatsapp_template">WhatsApp message template</label>
             <textarea id="whatsapp_template" name="whatsapp_template" rows="3" class="crm-input min-h-[5rem] py-2">{{ old('whatsapp_template', $settings['whatsapp_template'] ?? '') }}</textarea>
@@ -90,3 +176,28 @@
         <ul class="mt-2 text-sm">@foreach ($blockedPhones as $row)<li>{{ $row->phone_normalized }}</li>@endforeach</ul>
     @endif
 @endsection
+
+@push('scripts')
+<script>
+(() => {
+    document.querySelectorAll('[data-opening-day]').forEach((row) => {
+        const toggle = row.querySelector('[data-opening-toggle]');
+        const times = row.querySelector('[data-opening-times]');
+        const closedLabel = row.querySelector('[data-opening-closed-label]');
+        if (!toggle || !times || !closedLabel) return;
+
+        const sync = () => {
+            const open = toggle.checked;
+            times.hidden = !open;
+            closedLabel.hidden = open;
+            times.querySelectorAll('input').forEach((input) => {
+                input.disabled = !open;
+            });
+        };
+
+        toggle.addEventListener('change', sync);
+        sync();
+    });
+})();
+</script>
+@endpush

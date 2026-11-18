@@ -140,6 +140,8 @@ spacing:
   space-xl: 2rem
 ---
 
+> Legacy enterprise CRM design template retained for historical reference. Relata is the active product; use `../../PRODUCT.md` and `../Relata_Product_Specification.md` for its current identity and direction.
+
 ## Brand & Style
 
 This design system defines a dark luxury enterprise CRM (Sales & Service Cloud) tailored for high-stakes deal execution, account relationship management, and white-glove client servicing. Built natively around Laravel Blade component patterns, the visual language departs entirely from generic, sterile SaaS interfaces. Instead, it embodies the gravity of an executive terminal, high-end private banking software, and architectural editorial design.

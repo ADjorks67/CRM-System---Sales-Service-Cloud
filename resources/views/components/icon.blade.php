@@ -8,7 +8,6 @@
     $key = match ($name) {
         'user-plus' => 'leads',
         'building', 'building-2', 'building-skyscraper' => 'accounts',
-        'users' => 'contacts',
         'target', 'target-arrow' => 'opportunities',
         'life-buoy', 'headset' => 'cases',
         'list-checks', 'list-check', 'checklist' => 'tasks',
@@ -42,6 +41,13 @@
         'x' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
         'panel-left-close' => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
         'panel-left-open' => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
+        'package' => '<path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9L12 3Z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5"/><path d="M12 12v9"/><path d="m7.5 5.5 9 5"/>',
+        'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'git-branch' => '<path d="M6 3v12"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+        'file-text' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/><path d="M8 9h2"/>',
+        'receipt' => '<path d="M4 2v20l4-2 4 2 4-2 4 2V2l-4 2-4-2-4 2-4-2Z"/><path d="M8 9h8"/><path d="M8 13h8"/><path d="M8 17h4"/>',
+        'credit-card' => '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/><path d="M6 15h2"/>',
+        'clock' => '<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         default => '<circle cx="12" cy="12" r="9"/>',
     };
 @endphp

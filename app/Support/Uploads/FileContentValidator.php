@@ -12,12 +12,28 @@ class FileContentValidator
      */
     private array $allowed = [
         'pdf' => ['application/pdf'],
-        'doc' => ['application/msword'],
-        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-        'ppt' => ['application/vnd.ms-powerpoint'],
-        'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-        'xls' => ['application/vnd.ms-excel'],
-        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        // Legacy Office + ZIP container mimes (Windows/Herd often reports OOXML as zip).
+        'doc' => ['application/msword', 'application/octet-stream'],
+        'docx' => [
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+        ],
+        'ppt' => ['application/vnd.ms-powerpoint', 'application/octet-stream'],
+        'pptx' => [
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+        ],
+        'xls' => ['application/vnd.ms-excel', 'application/octet-stream'],
+        'xlsx' => [
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+        ],
         'jpg' => ['image/jpeg'],
         'jpeg' => ['image/jpeg'],
         'png' => ['image/png'],
@@ -34,7 +50,7 @@ class FileContentValidator
     public function assertAllowed(UploadedFile $file): void
     {
         $extension = strtolower($file->getClientOriginalExtension());
-        $mime = (string) ($file->getMimeType() ?: '');
+        $mime = strtolower((string) ($file->getMimeType() ?: ''));
 
         if (! isset($this->allowed[$extension])) {
             throw ValidationException::withMessages([
@@ -42,12 +58,53 @@ class FileContentValidator
             ]);
         }
 
-        $detected = finfo_file(finfo_open(FILEINFO_MIME_TYPE), $file->getRealPath()) ?: $mime;
+        $path = $file->getRealPath();
+        $detected = '';
+        if (is_string($path) && $path !== '' && is_file($path)) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $detected = $finfo ? strtolower((string) finfo_file($finfo, $path)) : '';
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+        }
 
-        if (! in_array($detected, $this->allowed[$extension], true) && ! in_array($mime, $this->allowed[$extension], true)) {
+        $allowedMimes = $this->allowed[$extension];
+        $ok = ($detected !== '' && in_array($detected, $allowedMimes, true))
+            || ($mime !== '' && in_array($mime, $allowedMimes, true));
+
+        // OOXML files are ZIP packages; accept zip when the zip contains the expected part.
+        if (! $ok && in_array($extension, ['docx', 'pptx', 'xlsx'], true) && $this->looksLikeOfficeZip($path, $extension)) {
+            $ok = true;
+        }
+
+        if (! $ok) {
             throw ValidationException::withMessages([
                 'files' => 'File content does not match its extension.',
             ]);
         }
+    }
+
+    private function looksLikeOfficeZip(?string $path, string $extension): bool
+    {
+        if (! is_string($path) || $path === '' || ! class_exists(\ZipArchive::class)) {
+            return false;
+        }
+
+        $zip = new \ZipArchive;
+        if ($zip->open($path) !== true) {
+            return false;
+        }
+
+        $marker = match ($extension) {
+            'docx' => 'word/document.xml',
+            'pptx' => 'ppt/presentation.xml',
+            'xlsx' => 'xl/workbook.xml',
+            default => null,
+        };
+
+        $ok = $marker !== null && $zip->locateName($marker) !== false;
+        $zip->close();
+
+        return $ok;
     }
 }

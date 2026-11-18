@@ -32,4 +32,9 @@ class CustomerReminder extends Model
     {
         return $this->belongsTo(Customer::class);
     }
+
+    public function printOrder(): BelongsTo
+    {
+        return $this->belongsTo(PrintOrder::class);
+    }
 }

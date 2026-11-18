@@ -4,8 +4,10 @@ use App\Enums\RoleSlug;
 use App\Models\Company;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\UserAccountCreatedNotification;
 use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -21,6 +23,8 @@ test('platform administrator can view users index', function () {
 });
 
 test('platform administrator can create a shop assistant style user', function () {
+    Notification::fake();
+
     $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
     $role = Role::query()->where('slug', RoleSlug::ShopAssistant->value)->firstOrFail();
 
@@ -33,13 +37,23 @@ test('platform administrator can create a shop assistant style user', function (
             'role_id' => $role->id,
             'is_active' => '1',
         ])
-        ->assertRedirect(route('users.index'));
+        ->assertRedirect(route('users.index'))
+        ->assertSessionHas('success', 'User created. A password setup email was sent.');
 
     $this->assertDatabaseHas('users', [
         'email' => 'new.assistant@example.com',
         'role_id' => $role->id,
         'must_change_password' => true,
     ]);
+
+    $created = User::query()->where('email', 'new.assistant@example.com')->firstOrFail();
+    Notification::assertSentTo(
+        $created,
+        UserAccountCreatedNotification::class,
+        function (UserAccountCreatedNotification $notification): bool {
+            return $notification->temporaryPassword === 'Password1!';
+        },
+    );
 });
 
 test('legacy crm roles cannot be assigned', function () {
@@ -58,6 +72,8 @@ test('legacy crm roles cannot be assigned', function () {
 });
 
 test('shop owner can create up to two assistants', function () {
+    Notification::fake();
+
     $shop = Company::factory()->create();
     app(EntitlementService::class)->ensureStarterSubscription($shop);
     $owner = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);

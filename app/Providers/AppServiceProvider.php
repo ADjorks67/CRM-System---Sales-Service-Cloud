@@ -5,8 +5,10 @@ namespace App\Providers;
 use App\Contracts\AttachmentScanner;
 use App\Contracts\PaymentGateway;
 use App\Enums\RoleSlug;
+use App\Http\Controllers\Branches\BranchSwitchController;
 use App\Models\Account;
 use App\Models\Attachment;
+use App\Models\Branch;
 use App\Models\Contact;
 use App\Models\CrmCase;
 use App\Models\Event;
@@ -47,6 +49,34 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $view->with('openTaskCount', $openTaskCount);
+        });
+
+        View::composer('components.layout.topbar', function ($view): void {
+            $user = auth()->user();
+            $liveBranches = collect();
+            $activeBranchId = null;
+
+            if ($user instanceof User && $user->isShopOwner()) {
+                $liveBranches = Branch::query()
+                    ->where('tenant_id', $user->company_id)
+                    ->where(function ($q): void {
+                        $q->where('status', 'live')->orWhereNull('status');
+                    })
+                    ->orderByDesc('is_primary')
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'is_primary']);
+
+                $activeBranchId = session(BranchSwitchController::SESSION_KEY);
+                if ($activeBranchId !== null && ! $liveBranches->contains('id', (int) $activeBranchId)) {
+                    session()->forget(BranchSwitchController::SESSION_KEY);
+                    $activeBranchId = null;
+                }
+            }
+
+            $view->with([
+                'liveBranches' => $liveBranches,
+                'activeBranchId' => $activeBranchId,
+            ]);
         });
 
         Relation::enforceMorphMap([

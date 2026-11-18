@@ -45,7 +45,7 @@ class StaffInvitationService
         $this->entitlements->assertCanInviteStaff($company, $roleSlug);
         $this->assertEmailAvailable($company, (string) $data['email']);
 
-        $branchId = $this->resolveBranchId($company, $data['branch_id'] ?? null);
+        $branchId = $this->resolveInviteBranchId($inviter, $company, $data['branch_id'] ?? null);
 
         $plainToken = Str::random(64);
 
@@ -253,8 +253,12 @@ class StaffInvitationService
         }
 
         $slug = RoleSlug::tryFrom((string) ($inviter->role?->slug ?? ''));
-        if ($slug === null || ! $slug->canManageTeam()) {
+        if ($slug === null || ! $slug->canInviteStaff()) {
             abort(403, 'You cannot manage team invitations.');
+        }
+
+        if ($slug === RoleSlug::BranchManager && ! $this->entitlements->hasGrowth($company)) {
+            abort(403, 'Team invitations require Growth.');
         }
     }
 
@@ -323,6 +327,21 @@ class StaffInvitationService
                 'email' => 'An open invitation already exists for that email.',
             ]);
         }
+    }
+
+    private function resolveInviteBranchId(User $inviter, Company $company, mixed $branchId): ?int
+    {
+        if ($inviter->hasRole(RoleSlug::BranchManager)) {
+            if ($inviter->branch_id === null) {
+                throw ValidationException::withMessages([
+                    'branch_id' => 'Your account is not assigned to a branch, so you cannot invite staff.',
+                ]);
+            }
+
+            return (int) $inviter->branch_id;
+        }
+
+        return $this->resolveBranchId($company, $branchId);
     }
 
     private function resolveBranchId(Company $company, mixed $branchId): ?int

@@ -24,8 +24,8 @@ class StoreOrderArtworkRequest extends FormRequest
             'files' => ['required', 'array', 'min:1', 'max:10'],
             'files.*' => [
                 'file',
-                'max:20480',
-                'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg',
+                'max:102400', // 100 MB
+                'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg',
             ],
         ];
     }
@@ -37,8 +37,8 @@ class StoreOrderArtworkRequest extends FormRequest
     {
         return [
             'files.required' => 'Choose at least one artwork file to upload.',
-            'files.*.mimes' => 'Unsupported file type. Use PDF, Word, images, or common design formats.',
-            'files.*.max' => 'Each file must be 20 MB or smaller.',
+            'files.*.extensions' => 'Unsupported file type. Use PDF, Word, images, or common design formats.',
+            'files.*.max' => 'Each file must be 100 MB or smaller.',
         ];
     }
 }

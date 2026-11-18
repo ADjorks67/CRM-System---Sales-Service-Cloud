@@ -18,7 +18,7 @@ class QuotationController extends Controller
 
     public function index(Request $request): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
 
         return view('quotations.index', [
             'quotations' => Quotation::query()->with('customer')->latest()->paginate(25),
@@ -27,7 +27,7 @@ class QuotationController extends Controller
 
     public function create(Request $request): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
 
         return view('quotations.create', [
             'orders' => PrintOrder::query()->with('customer')->latest()->limit(50)->get(),
@@ -36,7 +36,7 @@ class QuotationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
 
         $data = $request->validate([
             'print_order_id' => ['nullable', 'integer', 'exists:print_orders,id'],
@@ -77,7 +77,7 @@ class QuotationController extends Controller
 
     public function show(Request $request, Quotation $quotation): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
         $quotation->load(['customer', 'printOrder']);
 
         return view('quotations.show', compact('quotation'));
@@ -85,7 +85,7 @@ class QuotationController extends Controller
 
     public function print(Request $request, Quotation $quotation): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
         $quotation->load(['customer', 'printOrder']);
 
         return view('quotations.print', [
@@ -96,7 +96,7 @@ class QuotationController extends Controller
 
     public function send(Request $request, Quotation $quotation, ControlledEmailService $mail): RedirectResponse
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
 
         $quotation->forceFill([
             'status' => 'sent',
@@ -118,7 +118,7 @@ class QuotationController extends Controller
 
     public function accept(Request $request, Quotation $quotation): RedirectResponse
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
 
         $quotation->forceFill(['status' => 'accepted'])->save();
 
@@ -138,5 +138,11 @@ class QuotationController extends Controller
         }
 
         return back()->with('success', 'Quotation accepted.');
+    }
+
+    private function assertOwner(Request $request): void
+    {
+        $this->entitlements->assertGrowth($request->user()->company);
+        abort_unless($request->user()->isShopOwner(), 403);
     }
 }

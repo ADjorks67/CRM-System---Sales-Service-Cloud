@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', config('app.name', 'CRM System'))</title>
+    <title>@yield('title', config('app.name', 'Relata'))</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,7 +43,7 @@
     <div class="crm-shell flex min-h-screen flex-col">
         <x-layout.topbar />
 
-        <main id="main-content" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 lg:px-8">
+        <main id="main-content" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:px-8">
             <x-toast type="success" />
             <x-toast type="error" />
 

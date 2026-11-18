@@ -2,7 +2,7 @@
 @section('title', 'Platform companies — '.config('app.name'))
 @section('content')
     <h1 class="mb-4 text-2xl font-semibold">Companies</h1>
-    <p class="mb-4 text-sm text-secondary">Platform admin view — artwork is not listed here.</p>
+    <p class="mb-4 text-sm text-secondary">Platform admin view — artwork is not listed here. Record Ghana DPC registration status before paid launch (RL-PRV-002).</p>
     <div class="overflow-x-auto rounded border border-border bg-surface">
         <table class="min-w-full text-sm">
             <thead>
@@ -11,12 +11,16 @@
                     <th class="px-3 py-3">Slug</th>
                     <th class="px-3 py-3">Plan</th>
                     <th class="px-3 py-3">Status</th>
+                    <th class="px-3 py-3">DPC</th>
                     <th class="px-3 py-3"></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($companies as $company)
-                    <tr class="border-t border-border">
+                    @php
+                        $dpc = $company->settings['dpc_registration_status'] ?? 'not_started';
+                    @endphp
+                    <tr class="border-t border-border align-top">
                         <td class="px-3 py-3">{{ $company->name }}</td>
                         <td class="px-3 py-3">{{ $company->slug }}</td>
                         <td class="px-3 py-3">{{ $company->subscription?->plan?->name ?? '—' }}</td>
@@ -25,6 +29,17 @@
                             @if ($company->orders_paused)
                                 <span> · paused</span>
                             @endif
+                        </td>
+                        <td class="px-3 py-3">
+                            <form method="post" action="{{ route('platform.companies.compliance', $company) }}" class="space-y-2">
+                                @csrf
+                                <select name="dpc_registration_status" class="crm-input text-sm" onchange="this.form.requestSubmit()">
+                                    <option value="not_started" @selected($dpc === 'not_started')>Not started</option>
+                                    <option value="submitted" @selected($dpc === 'submitted')>Submitted</option>
+                                    <option value="confirmed" @selected($dpc === 'confirmed')>Confirmed</option>
+                                </select>
+                                <input type="text" name="dpc_registration_note" class="crm-input text-sm" maxlength="500" placeholder="Note / reference" value="{{ $company->settings['dpc_registration_note'] ?? '' }}">
+                            </form>
                         </td>
                         <td class="px-3 py-3 space-x-2">
                             <form class="inline" method="post" action="{{ route('platform.companies.suspend', $company) }}">

@@ -114,7 +114,7 @@ test('staff recorded payment sends one confirmation email; claim alone does not'
     Notification::assertNothingSent();
 
     $this->actingAs($owner)
-        ->post(route('orders.payments.confirm', [$order, $claim]))
+        ->post(route('payments.confirm', $claim))
         ->assertRedirect();
 
     Notification::assertSentTo($owner, OrderPaymentConfirmedNotification::class);
@@ -123,7 +123,7 @@ test('staff recorded payment sends one confirmation email; claim alone does not'
     Notification::fake();
 
     $this->actingAs($owner)
-        ->post(route('orders.payments.confirm', [$order, $claim->fresh()]))
+        ->post(route('payments.confirm', $claim->fresh()))
         ->assertRedirect();
 
     Notification::assertNothingSent();

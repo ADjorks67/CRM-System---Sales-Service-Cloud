@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Shop;
 use App\Http\Controllers\Controller;
 use App\Models\BlockedPhone;
 use App\Services\Messaging\ControlledEmailService;
+use App\Support\OpeningHours;
 use App\Support\Phone;
 use App\Support\RelataLabels;
 use Illuminate\Http\RedirectResponse;
@@ -17,10 +18,15 @@ class ShopSettingsController extends Controller
     public function edit(): View
     {
         $company = auth()->user()->company;
+        $settings = $company->settings ?? [];
+        $hours = OpeningHours::forForm($settings);
 
         return view('shop.settings', [
             'company' => $company,
-            'settings' => $company->settings ?? [],
+            'settings' => $settings,
+            'openingHoursSchedule' => old('opening_hours_schedule', $hours['schedule']),
+            'openingHoursNotes' => old('opening_hours_notes', $hours['notes']),
+            'openingHourDays' => OpeningHours::dayLabels(),
             'blockedPhones' => BlockedPhone::query()->latest()->get(),
             'jobTypes' => RelataLabels::jobTypes(),
             'orderUrl' => $company->slug
@@ -53,11 +59,18 @@ class ShopSettingsController extends Controller
             'email_notifications_enabled' => ['sometimes', 'boolean'],
             'send_test_email' => ['sometimes', 'boolean'],
             'test_email' => ['nullable', 'email', 'max:255'],
-            'opening_hours' => ['nullable', 'string', 'max:2000'],
+            'opening_hours_schedule' => ['nullable', 'array'],
+            'opening_hours_schedule.*' => ['nullable', 'array'],
+            'opening_hours_schedule.*.open' => ['nullable'],
+            'opening_hours_schedule.*.opens_at' => ['nullable', 'date_format:H:i'],
+            'opening_hours_schedule.*.closes_at' => ['nullable', 'date_format:H:i'],
+            'opening_hours_notes' => ['nullable', 'string', 'max:2000'],
             'block_phone' => ['nullable', 'string', 'max:40'],
             'whatsapp_template' => ['nullable', 'string', 'max:1000'],
             'require_proof_approval_before_production' => ['sometimes', 'boolean'],
         ]);
+
+        $hours = OpeningHours::fromRequest($request->all());
 
         $settings = $company->settings ?? [];
         $settings['momo_network'] = $data['momo_network'] ?? null;
@@ -78,12 +91,28 @@ class ShopSettingsController extends Controller
             ->filter(fn ($v) => $v !== null)
             ->all();
         $settings['email_notifications_enabled'] = $request->boolean('email_notifications_enabled');
-        $settings['opening_hours'] = $data['opening_hours'] ?? null;
+        $settings['opening_hours_schedule'] = $hours['schedule'];
+        $settings['opening_hours_notes'] = $hours['notes'];
+        // Keep a readable summary for older checklist / display readers.
+        $settings['opening_hours'] = $hours['summary'];
         $settings['whatsapp_template'] = $data['whatsapp_template'] ?? null;
         $settings['require_proof_approval_before_production'] = $request->boolean('require_proof_approval_before_production');
         $settings['slot_length_minutes'] = $settings['slot_length_minutes'] ?? 30;
         $settings['slot_lead_time_hours'] = $settings['slot_lead_time_hours'] ?? 2;
         $settings['slot_max_orders'] = $settings['slot_max_orders'] ?? 3;
+        $settings['open_sundays'] = (bool) ($hours['schedule']['sunday']['open'] ?? false);
+
+        $openHours = collect($hours['schedule'])
+            ->filter(fn (array $row) => $row['open'])
+            ->map(fn (array $row) => (int) substr((string) $row['opens_at'], 0, 2));
+        $closeHours = collect($hours['schedule'])
+            ->filter(fn (array $row) => $row['open'])
+            ->map(fn (array $row) => (int) substr((string) $row['closes_at'], 0, 2));
+
+        if ($openHours->isNotEmpty()) {
+            $settings['open_hour'] = $openHours->min();
+            $settings['close_hour'] = max($openHours->min() + 1, $closeHours->max());
+        }
 
         $company->fill([
             'name' => $data['name'],

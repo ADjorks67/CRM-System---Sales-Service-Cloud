@@ -25,12 +25,13 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])
         ->middleware('throttle:5,1')
         ->name('password.email');
-
-    Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
-    Route::post('/reset-password', [ResetPasswordController::class, 'store'])
-        ->middleware('throttle:5,1')
-        ->name('password.update');
 });
+
+// Outside guest so an open admin session does not swallow the reset link.
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
+Route::post('/reset-password', [ResetPasswordController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('password.update');
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/email/verify', EmailVerificationPromptController::class)->name('verification.notice');

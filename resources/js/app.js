@@ -55,6 +55,16 @@ import './bootstrap';
     });
     document.querySelectorAll('[data-js-fallback]').forEach((node) => node.setAttribute('hidden', 'hidden'));
 
+    // RL-UI-013: announce toasts then auto-dismiss so they do not linger inline.
+    document.querySelectorAll('[data-crm-toast]').forEach((toast) => {
+        window.setTimeout(() => {
+            toast.style.transition = 'opacity 200ms ease, transform 200ms ease';
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-0.25rem)';
+            window.setTimeout(() => toast.remove(), 220);
+        }, 4500);
+    });
+
     const sidebar = document.getElementById('crm-sidebar');
     const toggle = document.getElementById('crm-sidebar-toggle');
     const backdrop = document.getElementById('crm-sidebar-backdrop');
@@ -80,6 +90,7 @@ import './bootstrap';
         sidebar.classList.toggle('-translate-x-full', ! open);
         backdrop?.classList.toggle('hidden', ! open);
         backdrop?.setAttribute('aria-hidden', open ? 'false' : 'true');
+        document.body.classList.toggle('crm-nav-open', open);
 
         setToggleChrome({
             expanded: open,
@@ -115,6 +126,7 @@ import './bootstrap';
         sidebar?.classList.remove('-translate-x-full');
         backdrop?.classList.add('hidden');
         backdrop?.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('crm-nav-open');
     };
 
     const syncMode = () => {

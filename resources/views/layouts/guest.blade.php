@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', config('app.name', 'CRM System'))</title>
+    <title>@yield('title', config('app.name', 'Relata'))</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,8 +61,9 @@
         @endif
 
         @if (request()->routeIs('login', 'setup', 'password.request', 'password.reset'))
-            <div class="mb-6 flex justify-center">
-                <x-logo size="lg" tagline />
+            <div class="mb-6 flex justify-center overflow-hidden px-1">
+                <x-logo size="md" class="sm:hidden" tagline />
+                <x-logo size="lg" class="hidden sm:inline-flex" tagline />
             </div>
         @endif
 
@@ -72,7 +73,7 @@
     </main>
 
     <footer class="border-t border-border py-4 text-center text-xs text-muted">
-        {{ config('app.name', 'CRM System') }} — Sales &amp; Service Cloud
+        {{ config('app.name', 'Relata') }}
     </footer>
 
     @stack('scripts')

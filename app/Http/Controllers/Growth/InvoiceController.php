@@ -17,7 +17,7 @@ class InvoiceController extends Controller
 
     public function index(Request $request): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
 
         return view('invoices.index', [
             'invoices' => Invoice::query()->with('customer')->latest()->paginate(25),
@@ -27,7 +27,7 @@ class InvoiceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $company = $request->user()->company;
-        $this->entitlements->assertGrowth($company);
+        $this->assertOwner($request);
 
         $data = $request->validate([
             'print_order_id' => ['nullable', 'integer', 'exists:print_orders,id'],
@@ -69,7 +69,7 @@ class InvoiceController extends Controller
 
     public function show(Request $request, Invoice $invoice): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
         $invoice->load(['customer', 'printOrder', 'quotation']);
 
         return view('invoices.show', compact('invoice'));
@@ -77,12 +77,18 @@ class InvoiceController extends Controller
 
     public function print(Request $request, Invoice $invoice): View
     {
-        $this->entitlements->assertGrowth($request->user()->company);
+        $this->assertOwner($request);
         $invoice->load(['customer', 'printOrder']);
 
         return view('invoices.print', [
             'invoice' => $invoice,
             'shop' => $request->user()->company,
         ]);
+    }
+
+    private function assertOwner(Request $request): void
+    {
+        $this->entitlements->assertGrowth($request->user()->company);
+        abort_unless($request->user()->isShopOwner(), 403);
     }
 }

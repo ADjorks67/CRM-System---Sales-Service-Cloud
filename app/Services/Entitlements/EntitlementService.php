@@ -10,6 +10,7 @@ use App\Models\Company;
 use App\Models\OrderFile;
 use App\Models\Plan;
 use App\Models\PrintOrder;
+use App\Models\StaffInvitation;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -244,9 +245,16 @@ class EntitlementService
             ->whereHas('role', fn ($q) => $q->where('slug', '!=', RoleSlug::ShopOwner->value))
             ->count();
 
-        if ($staffCount >= $staffLimit) {
+        $pendingInvites = StaffInvitation::query()
+            ->where('tenant_id', $company->id)
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->count();
+
+        if (($staffCount + $pendingInvites) >= $staffLimit) {
             $planName = $subscription?->plan?->name ?? 'This plan';
-            $message = "{$planName} includes up to {$staffLimit} staff seat(s). Remove a user or upgrade your plan.";
+            $message = "{$planName} includes up to {$staffLimit} staff seat(s). Remove a user, revoke a pending invite, or upgrade your plan.";
             throw ValidationException::withMessages([
                 'email' => $message,
                 'role_id' => $message,

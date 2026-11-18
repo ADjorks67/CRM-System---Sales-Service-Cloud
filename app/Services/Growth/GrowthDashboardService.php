@@ -64,7 +64,10 @@ class GrowthDashboardService
 
         $paidThisMonth = (float) OrderPayment::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->where('recording_status', PaymentRecordingStatus::Confirmed->value)
+            ->whereIn('recording_status', [
+                PaymentRecordingStatus::Recorded->value,
+                PaymentRecordingStatus::Confirmed->value,
+            ])
             ->whereBetween('created_at', [$from, $to])
             ->sum('amount');
 
@@ -88,10 +91,9 @@ class GrowthDashboardService
      */
     public function forBranchManager(User $user): array
     {
+        abort_if($user->branch_id === null, 403);
         $query = PrintOrder::query()->with('customer');
-        if ($user->branch_id) {
-            $query->where('branch_id', $user->branch_id);
-        }
+        $query->where('branch_id', $user->branch_id);
 
         return [
             'open' => (clone $query)->whereNotIn('status', [
@@ -112,12 +114,7 @@ class GrowthDashboardService
         $mine = PrintOrder::query()
             ->with(['customer', 'proofs'])
             ->where('assigned_to_user_id', $user->id)
-            ->orWhere(function ($q) use ($user): void {
-                $q->where('job_type', 'design');
-                if ($user->branch_id) {
-                    $q->where('branch_id', $user->branch_id);
-                }
-            })
+            ->where('job_type', 'design')
             ->latest()
             ->limit(40)
             ->get()
@@ -141,12 +138,7 @@ class GrowthDashboardService
                 PrintOrderStatus::ReadyForCollection->value,
             ]);
 
-        if ($user->branch_id) {
-            $query->where(function ($q) use ($user): void {
-                $q->where('branch_id', $user->branch_id)
-                    ->orWhere('assigned_to_user_id', $user->id);
-            });
-        }
+        $query->where('assigned_to_user_id', $user->id);
 
         return [
             'queue' => $query->orderBy('confirmed_deadline_at')->limit(40)->get(),
@@ -158,18 +150,15 @@ class GrowthDashboardService
      */
     public function forCashier(User $user): array
     {
+        abort_if($user->branch_id === null, 403);
+
         $payments = OrderPayment::query()
             ->with(['printOrder.customer'])
             ->where('recording_status', PaymentRecordingStatus::AwaitingConfirmation->value)
+            ->whereHas('printOrder', fn ($q) => $q->where('branch_id', $user->branch_id))
             ->latest()
             ->limit(40)
             ->get();
-
-        if ($user->branch_id) {
-            $payments = $payments->filter(
-                fn ($p) => (int) $p->printOrder?->branch_id === (int) $user->branch_id
-            )->values();
-        }
 
         $pickups = PrintOrder::query()
             ->with('customer')

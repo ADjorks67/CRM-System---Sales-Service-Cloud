@@ -6,10 +6,12 @@ use App\Contracts\PaymentGateway;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentRecordingStatus;
 use App\Models\OrderPayment;
+use App\Models\OrderPaymentHistory;
 use App\Models\PrintOrder;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -49,33 +51,42 @@ class ManualPaymentGateway implements PaymentGateway
             ? Carbon::parse($payload['paid_at'])
             : now();
 
-        $payment = OrderPayment::query()->create([
-            'tenant_id' => $tenantId,
-            'print_order_id' => $order->id,
-            'amount' => $amount,
-            'currency' => $currency,
-            'method' => $method,
-            'paid_at' => $paidAt,
-            'recorded_by_user_id' => $recordedBy?->id,
-            'reference' => $payload['reference'] ?? null,
-            'notes' => $payload['notes'] ?? null,
-            'recording_status' => PaymentRecordingStatus::Recorded,
-            'gateway' => 'manual',
-        ]);
+        return DB::transaction(function () use ($tenantId, $order, $amount, $currency, $method, $paidAt, $recordedBy, $payload): OrderPayment {
+            $payment = OrderPayment::query()->create([
+                'tenant_id' => $tenantId,
+                'print_order_id' => $order->id,
+                'amount' => $amount,
+                'currency' => $currency,
+                'method' => $method,
+                'paid_at' => $paidAt,
+                'recorded_by_user_id' => $recordedBy?->id,
+                'reference' => $payload['reference'] ?? null,
+                'notes' => $payload['notes'] ?? null,
+                'recording_status' => PaymentRecordingStatus::Recorded,
+                'gateway' => 'manual',
+            ]);
 
-        $confirmedTotal = (float) $order->payments()
-            ->whereIn('recording_status', [
-                PaymentRecordingStatus::Recorded->value,
-                PaymentRecordingStatus::Confirmed->value,
-            ])
-            ->sum('amount');
+            OrderPaymentHistory::query()->create([
+                'tenant_id' => $tenantId,
+                'order_payment_id' => $payment->id,
+                'to_status' => PaymentRecordingStatus::Recorded->value,
+                'changed_by_user_id' => $recordedBy?->id,
+            ]);
 
-        $order->forceFill([
-            'amount_paid' => $confirmedTotal,
-            'payment_status' => $this->derivePaymentStatus($order, $confirmedTotal),
-        ])->save();
+            $confirmedTotal = (float) $order->payments()
+                ->whereIn('recording_status', [
+                    PaymentRecordingStatus::Recorded->value,
+                    PaymentRecordingStatus::Confirmed->value,
+                ])
+                ->sum('amount');
 
-        return $payment;
+            $order->forceFill([
+                'amount_paid' => $confirmedTotal,
+                'payment_status' => $this->derivePaymentStatus($order, $confirmedTotal),
+            ])->save();
+
+            return $payment;
+        });
     }
 
     private function derivePaymentStatus(PrintOrder $order, float $paid): string

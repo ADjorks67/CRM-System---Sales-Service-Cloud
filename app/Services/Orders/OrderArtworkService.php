@@ -8,6 +8,7 @@ use App\Models\PrintOrder;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Storage\TenantFilePath;
 use App\Support\Uploads\FileContentValidator;
+use App\Support\Uploads\HeicConverter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -28,6 +29,7 @@ class OrderArtworkService
         private readonly TenantFilePath $paths,
         private readonly FileContentValidator $fileValidator,
         private readonly EntitlementService $entitlements,
+        private readonly HeicConverter $heic,
     ) {}
 
     /**
@@ -60,8 +62,14 @@ class OrderArtworkService
     {
         $this->fileValidator->assertAllowed($upload);
 
-        $extension = $this->safeExtension($upload);
-        $detectedMime = $this->detectMime($upload);
+        $converted = $this->heic->convertIfNeeded($upload);
+        $extension = $converted['extension'] ?? $this->safeExtension($upload);
+        $detectedMime = $converted['mime'] ?? $this->detectMime($upload);
+        $originalName = $converted['original_name']
+            ?? Str::limit($upload->getClientOriginalName() ?: ('artwork.'.$extension), 255, '');
+        $sizeBytes = $converted !== null
+            ? strlen($converted['contents'])
+            : ($upload->getSize() ?: 0);
         $source = in_array($source, ['customer', 'shop'], true) ? $source : 'shop';
 
         $file = OrderFile::query()->create([
@@ -69,9 +77,9 @@ class OrderArtworkService
             'print_order_id' => $order->id,
             'disk' => 'tenant_files',
             'path' => 'pending',
-            'original_name' => Str::limit($upload->getClientOriginalName() ?: ('artwork.'.$extension), 255, ''),
+            'original_name' => $originalName,
             'mime_type' => $detectedMime,
-            'size_bytes' => $upload->getSize() ?: 0,
+            'size_bytes' => $sizeBytes,
             'kind' => 'artwork',
             'source' => $source,
         ]);
@@ -79,11 +87,15 @@ class OrderArtworkService
         $path = $this->paths->forOrderFile($shop, $order, $file->id);
         $stored = $path.($extension !== '' ? '.'.$extension : '');
 
-        Storage::disk('tenant_files')->putFileAs(
-            dirname($stored),
-            $upload,
-            basename($stored),
-        );
+        if ($converted !== null) {
+            Storage::disk('tenant_files')->put($stored, $converted['contents']);
+        } else {
+            Storage::disk('tenant_files')->putFileAs(
+                dirname($stored),
+                $upload,
+                basename($stored),
+            );
+        }
 
         $file->forceFill(['path' => $stored])->save();
 

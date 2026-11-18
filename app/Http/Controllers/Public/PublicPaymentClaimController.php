@@ -7,9 +7,11 @@ use App\Enums\PaymentRecordingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\OrderPayment;
+use App\Models\OrderPaymentHistory;
 use App\Models\PrintOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PublicPaymentClaimController extends Controller
 {
@@ -40,18 +42,26 @@ class PublicPaymentClaimController extends Controller
                 ]);
         }
 
-        OrderPayment::withoutGlobalScopes()->create([
-            'tenant_id' => $company->id,
-            'print_order_id' => $order->id,
-            'amount' => $amount,
-            'currency' => $order->currency ?: 'GHS',
-            'method' => PaymentMethod::from($data['method']),
-            'paid_at' => now(),
-            'reference' => $data['reference'] ?? null,
-            'notes' => 'Customer claimed payment via tracking page',
-            'recording_status' => PaymentRecordingStatus::AwaitingConfirmation,
-            'gateway' => 'manual',
-        ]);
+        DB::transaction(function () use ($company, $order, $amount, $data): void {
+            $payment = OrderPayment::withoutGlobalScopes()->create([
+                'tenant_id' => $company->id,
+                'print_order_id' => $order->id,
+                'amount' => $amount,
+                'currency' => $order->currency ?: 'GHS',
+                'method' => PaymentMethod::from($data['method']),
+                'paid_at' => now(),
+                'reference' => $data['reference'] ?? null,
+                'notes' => 'Customer claimed payment via tracking page',
+                'recording_status' => PaymentRecordingStatus::AwaitingConfirmation,
+                'gateway' => 'manual',
+            ]);
+
+            OrderPaymentHistory::withoutGlobalScopes()->create([
+                'tenant_id' => $company->id,
+                'order_payment_id' => $payment->id,
+                'to_status' => PaymentRecordingStatus::AwaitingConfirmation->value,
+            ]);
+        });
 
         return back()->with('success', 'Thanks — the shop will confirm when the payment is seen.');
     }

@@ -1,12 +1,15 @@
 <?php
 
+use App\Http\Controllers\Account\PersonalSettingsController;
 use App\Http\Controllers\Api\TodayDashboardPollController;
 use App\Http\Controllers\Auth\AcceptStaffInvitationController;
 use App\Http\Controllers\Auth\ShopRegistrationController;
 use App\Http\Controllers\Billing\AddOnBillingController;
 use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Branches\BranchController;
+use App\Http\Controllers\Branches\BranchSwitchController;
 use App\Http\Controllers\Customers\CustomerController;
+use App\Http\Controllers\Customers\CustomerReminderController;
 use App\Http\Controllers\Growth\DepositOverrideController;
 use App\Http\Controllers\Growth\GrowthDashboardController;
 use App\Http\Controllers\Growth\InvoiceController;
@@ -14,14 +17,16 @@ use App\Http\Controllers\Growth\OrderAssignmentController;
 use App\Http\Controllers\Growth\PaystackWebhookController;
 use App\Http\Controllers\Growth\QuotationController;
 use App\Http\Controllers\Growth\SavedReportController;
+use App\Http\Controllers\History\HistoryController;
 use App\Http\Controllers\Insights\InsightsController;
 use App\Http\Controllers\Orders\ManualOrderController;
 use App\Http\Controllers\Orders\OrderArtworkController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Orders\OrderFileDownloadController;
-use App\Http\Controllers\Orders\OrderPaymentController;
 use App\Http\Controllers\Orders\RegenerateTrackingTokenController;
 use App\Http\Controllers\Orders\RevokeTrackingTokenController;
+use App\Http\Controllers\Orders\TransferOrderBranchController;
+use App\Http\Controllers\Payments\PaymentController;
 use App\Http\Controllers\Platform\PlatformCompanyController;
 use App\Http\Controllers\PriceList\PriceListController;
 use App\Http\Controllers\Privacy\PrivacyController;
@@ -32,6 +37,7 @@ use App\Http\Controllers\Public\PublicOrderController;
 use App\Http\Controllers\Public\PublicPaymentClaimController;
 use App\Http\Controllers\Public\PublicProofResponseController;
 use App\Http\Controllers\Setup\ShopSetupWizardController;
+use App\Http\Controllers\Shop\ShopQrPosterController;
 use App\Http\Controllers\Shop\ShopSettingsController;
 use App\Http\Controllers\Team\StaffInvitationController;
 use App\Http\Controllers\TodayDashboardController;
@@ -99,6 +105,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::middleware(['subscription.active'])->group(function (): void {
         Route::get('/today', TodayDashboardController::class)->name('today');
+        Route::get('/account/settings', [PersonalSettingsController::class, 'edit'])->name('account.settings.edit');
+        Route::put('/account/settings/profile', [PersonalSettingsController::class, 'updateProfile'])->name('account.settings.profile.update');
+        Route::put('/account/settings/password', [PersonalSettingsController::class, 'updatePassword'])->name('account.settings.password.update');
         Route::get('/api/today/poll', TodayDashboardPollController::class)
             ->middleware('throttle:30,1')
             ->name('today.poll');
@@ -107,18 +116,26 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('/orders/manual/create', [ManualOrderController::class, 'create'])->name('orders.manual.create');
         Route::post('/orders/manual', [ManualOrderController::class, 'store'])->name('orders.manual.store');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('/history', [HistoryController::class, 'index'])->name('history.index');
+        Route::get('/history/customers/{customer}', [HistoryController::class, 'show'])->name('history.show');
+        Route::get('/payments/record', [PaymentController::class, 'recordOrders'])->name('payments.record.orders');
+        Route::get('/payments/orders/{order}/record', [PaymentController::class, 'createRecord'])->name('payments.record.order');
+        Route::post('/payments/orders/{order}/record', [PaymentController::class, 'storeRecord'])->name('payments.record.store');
+        Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+        Route::get('/payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
+        Route::post('/payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
+        Route::post('/payments/{payment}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
         Route::put('/orders/{order}/details', [OrderController::class, 'updateDetails'])->name('orders.details.update');
         Route::post('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
         Route::post('/orders/{order}/confirm-deadline', [OrderController::class, 'confirmDeadline'])->name('orders.confirm-deadline');
         Route::post('/orders/{order}/confirm-price', [OrderController::class, 'confirmPrice'])->name('orders.confirm-price');
-        Route::post('/orders/{order}/payments', [OrderPaymentController::class, 'store'])->name('orders.payments.store');
-        Route::post('/orders/{order}/payments/{payment}/confirm', [OrderPaymentController::class, 'confirm'])->name('orders.payments.confirm');
-        Route::post('/orders/{order}/payments/{payment}/reject', [OrderPaymentController::class, 'reject'])->name('orders.payments.reject');
+        Route::post('/orders/{order}/transfer-branch', TransferOrderBranchController::class)->name('orders.transfer-branch');
         Route::get('/orders/{order}/files/{file}', OrderFileDownloadController::class)->name('orders.files.download');
         Route::post('/orders/{order}/files', [OrderArtworkController::class, 'store'])->name('orders.files.store');
         Route::post('/orders/{order}/tracking/regenerate', RegenerateTrackingTokenController::class)->name('orders.tracking.regenerate');
         Route::post('/orders/{order}/tracking/revoke', RevokeTrackingTokenController::class)->name('orders.tracking.revoke');
         Route::post('/orders/{order}/proofs', [OrderProofController::class, 'store'])->name('orders.proofs.store');
+        Route::get('/orders/{order}/proofs/{proof}/download', [OrderProofController::class, 'download'])->name('orders.proofs.download');
         Route::post('/orders/{order}/proofs/{proof}/respond', [OrderProofController::class, 'respond'])
             ->name('orders.proofs.respond')
             ->whereNumber('proof');
@@ -126,12 +143,16 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
         Route::post('/customers/{customer}/order-again', [CustomerController::class, 'orderAgain'])->name('customers.order-again');
+        Route::post('/customers/{customer}/reminders', [CustomerReminderController::class, 'store'])->name('customers.reminders.store');
+        Route::post('/customers/reminders/{reminder}/complete', [CustomerReminderController::class, 'complete'])->name('customers.reminders.complete');
         Route::post('/customers/merge', [CustomerController::class, 'merge'])->name('customers.merge');
 
-        Route::middleware(EnsureShopOwner::class)->group(function (): void {
-            Route::get('/insights', [InsightsController::class, 'index'])->name('insights.index');
-            Route::get('/insights/weekly', [InsightsController::class, 'weekly'])->name('insights.weekly');
+        Route::post('/branches/switch', BranchSwitchController::class)->name('branches.switch');
 
+        Route::get('/insights', [InsightsController::class, 'index'])->name('insights.index');
+        Route::get('/insights/weekly', [InsightsController::class, 'weekly'])->name('insights.weekly');
+
+        Route::middleware(EnsureShopOwner::class)->group(function (): void {
             Route::resource('branches', BranchController::class)->except(['show']);
             Route::get('/branches/{branch}/confirm-payment', [BranchController::class, 'showConfirmPayment'])
                 ->name('branches.confirm-payment.show');
@@ -143,13 +164,14 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
             Route::get('/shop/settings', [ShopSettingsController::class, 'edit'])->name('shop.settings.edit');
             Route::put('/shop/settings', [ShopSettingsController::class, 'update'])->name('shop.settings.update');
+            Route::get('/shop/qr-poster', ShopQrPosterController::class)->name('shop.qr-poster');
 
             Route::get('/price-list', [PriceListController::class, 'edit'])->name('price-list.edit');
             Route::post('/price-list', [PriceListController::class, 'store'])->name('price-list.store');
             Route::delete('/price-list/{item}', [PriceListController::class, 'destroy'])->name('price-list.destroy');
         });
 
-        Route::prefix('team')->name('team.')->group(function (): void {
+        Route::middleware('plan:growth')->prefix('team')->name('team.')->group(function (): void {
             Route::get('/', [StaffInvitationController::class, 'index'])->name('index');
             Route::post('/invitations', [StaffInvitationController::class, 'store'])
                 ->middleware('throttle:20,1')
@@ -173,6 +195,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/growth/design', [GrowthDashboardController::class, 'design'])->name('growth.design');
             Route::get('/growth/production', [GrowthDashboardController::class, 'production'])->name('growth.production');
             Route::get('/growth/cashier', [GrowthDashboardController::class, 'cashier'])->name('growth.cashier');
+            Route::get('/growth/cashier/payments', [GrowthDashboardController::class, 'cashierPayments'])->name('growth.cashier.payments');
             Route::get('/growth/exports/orders.csv', [GrowthDashboardController::class, 'exportOrders'])->name('growth.exports.orders');
 
             Route::post('/growth/report-presets', [SavedReportController::class, 'store'])->name('growth.report-presets.store');
@@ -202,4 +225,5 @@ Route::middleware(['auth', EnsurePlatformAdmin::class])->prefix('platform')->nam
     Route::get('/companies', [PlatformCompanyController::class, 'index'])->name('companies.index');
     Route::post('/companies/{company}/suspend', [PlatformCompanyController::class, 'suspend'])->name('companies.suspend');
     Route::post('/companies/{company}/reactivate', [PlatformCompanyController::class, 'reactivate'])->name('companies.reactivate');
+    Route::post('/companies/{company}/compliance', [PlatformCompanyController::class, 'updateCompliance'])->name('companies.compliance');
 });

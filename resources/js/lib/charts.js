@@ -94,14 +94,52 @@ export function createCrmChart(canvasOrSelector, config) {
         throw new Error('createCrmChart: canvas element not found');
     }
 
+    const defaults = defaultOptions();
+
     return new Chart(canvas, {
         ...config,
         options: {
-            ...defaultOptions(),
+            ...defaults,
             ...(config.options || {}),
             plugins: {
-                ...defaultOptions().plugins,
+                ...defaults.plugins,
                 ...(config.options?.plugins || {}),
+                legend: {
+                    ...defaults.plugins.legend,
+                    ...(config.options?.plugins?.legend || {}),
+                    labels: {
+                        ...defaults.plugins.legend.labels,
+                        ...(config.options?.plugins?.legend?.labels || {}),
+                    },
+                },
+            },
+            scales: {
+                ...defaults.scales,
+                ...(config.options?.scales || {}),
+                x: {
+                    ...defaults.scales.x,
+                    ...(config.options?.scales?.x || {}),
+                    grid: {
+                        ...defaults.scales.x.grid,
+                        ...(config.options?.scales?.x?.grid || {}),
+                    },
+                    ticks: {
+                        ...defaults.scales.x.ticks,
+                        ...(config.options?.scales?.x?.ticks || {}),
+                    },
+                },
+                y: {
+                    ...defaults.scales.y,
+                    ...(config.options?.scales?.y || {}),
+                    grid: {
+                        ...defaults.scales.y.grid,
+                        ...(config.options?.scales?.y?.grid || {}),
+                    },
+                    ticks: {
+                        ...defaults.scales.y.ticks,
+                        ...(config.options?.scales?.y?.ticks || {}),
+                    },
+                },
             },
         },
     });

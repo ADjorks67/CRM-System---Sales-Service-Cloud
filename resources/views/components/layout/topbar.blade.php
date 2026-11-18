@@ -6,12 +6,12 @@
     $isRelataShop = auth()->user()?->company_id !== null;
 @endphp
 
-<header class="sticky top-0 z-20 border-b border-border bg-sidebar/90 backdrop-blur-xl">
-    <div class="flex flex-wrap items-center gap-3 px-4 py-3 lg:px-8">
+<header class="sticky top-0 z-50 border-b border-border bg-sidebar/90 backdrop-blur-xl supports-[padding:max(0px)]:pt-[env(safe-area-inset-top)]">
+    <div class="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-2.5 lg:px-8">
         <button
             type="button"
             id="crm-sidebar-toggle"
-            class="btn btn-icon crm-sidebar-toggle"
+            class="btn btn-icon crm-sidebar-toggle relative z-[60]"
             aria-controls="crm-sidebar"
             aria-expanded="true"
             aria-label="Hide navigation"
@@ -72,6 +72,25 @@
         @endunless
 
         @auth
+            @if ($isRelataShop && ($liveBranches ?? collect())->count() > 1 && auth()->user()?->isShopOwner())
+                <form method="post" action="{{ route('branches.switch') }}" class="order-last w-full sm:order-none sm:w-auto">
+                    @csrf
+                    <label for="relata-branch-switch" class="sr-only">Branch filter</label>
+                    <select
+                        id="relata-branch-switch"
+                        name="branch_id"
+                        class="crm-input min-h-11 w-full py-1.5 text-sm sm:w-auto"
+                        onchange="this.form.submit()"
+                    >
+                        <option value="" @selected($activeBranchId === null)>All branches</option>
+                        @foreach ($liveBranches as $branch)
+                            <option value="{{ $branch->id }}" @selected((int) $activeBranchId === (int) $branch->id)>
+                                {{ $branch->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
             <div class="hidden items-center gap-1.5 xl:flex">
                 @if ($isRelataShop)
                     <x-button variant="primary" :href="route('orders.manual.create')"><x-icon name="plus" :size="16" /> New order</x-button>

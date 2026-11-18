@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Proofs;
 
+use App\Enums\RoleSlug;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\OrderProof;
@@ -13,10 +14,28 @@ use App\Support\Storage\TenantFilePath;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class OrderProofController extends Controller
 {
+    public function download(Request $request, PrintOrder $order, OrderProof $proof): StreamedResponse
+    {
+        $user = $request->user();
+        $this->authorize('view', $order);
+        abort_unless((int) $proof->print_order_id === (int) $order->id, 404);
+        abort_unless((int) $proof->tenant_id === (int) $order->tenant_id, 404);
+        abort_if($user->hasRole(RoleSlug::Cashier), 403);
+        if ($user->hasRole(RoleSlug::Production)) {
+            abort_unless($proof->status === 'approved', 403);
+        }
+
+        $disk = Storage::disk($proof->disk ?: 'tenant_files');
+        abort_unless($disk->exists($proof->path), 404);
+
+        return $disk->download($proof->path, basename($proof->original_name));
+    }
+
     public function store(
         Request $request,
         PrintOrder $order,
@@ -27,7 +46,7 @@ class OrderProofController extends Controller
         $this->authorize('update', $order);
 
         $data = $request->validate([
-            'proof' => ['required', 'file', 'max:20480', 'mimes:pdf,jpg,jpeg,png,webp'],
+            'proof' => ['required', 'file', 'max:102400', 'extensions:pdf,jpg,jpeg,png,webp'],
             'notify_customer' => ['sometimes', 'boolean'],
         ]);
 

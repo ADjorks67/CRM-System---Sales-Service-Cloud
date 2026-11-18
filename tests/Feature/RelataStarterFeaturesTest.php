@@ -7,10 +7,12 @@ use App\Models\Customer;
 use App\Models\OrderProof;
 use App\Models\PrintOrder;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 use App\Services\Messaging\WhatsAppLinkBuilder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -47,6 +49,66 @@ test('owner can manage customers and open order again', function (): void {
         ->assertRedirect();
 
     expect(PrintOrder::withoutGlobalScopes()->where('tenant_id', $company->id)->count())->toBe(1);
+});
+
+test('starter shop assistant can view customer list, profiles and order history', function (): void {
+    $company = Company::factory()->create(['setup_completed' => true]);
+    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create(['company_id' => $company->id]);
+    $customer = Customer::factory()->create(['tenant_id' => $company->id, 'name' => 'Ama Assistant']);
+    $order = PrintOrder::factory()->create([
+        'tenant_id' => $company->id,
+        'customer_id' => $customer->id,
+        'reference' => 'ASSISTANT-ORDER-1',
+    ]);
+
+    $this->actingAs($assistant)->get(route('customers.index'))->assertOk()->assertSee('Ama Assistant');
+    $this->actingAs($assistant)->get(route('customers.show', $customer))->assertOk()->assertSee('ASSISTANT-ORDER-1');
+    $this->actingAs($assistant)->get(route('today'))->assertOk()->assertSee(route('customers.index'), false);
+
+    expect($order->fresh()->customer_id)->toBe($customer->id);
+});
+
+test('shop assistant cannot view another tenants customer profile', function (): void {
+    $company = Company::factory()->create(['setup_completed' => true]);
+    $other = Company::factory()->create();
+    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create(['company_id' => $company->id]);
+    $customer = Customer::factory()->create(['tenant_id' => $other->id, 'name' => 'Private Customer']);
+
+    $this->actingAs($assistant)->get(route('customers.show', $customer))->assertNotFound();
+});
+
+test('starter assistant can manage personal profile password and existing mfa but not owner settings', function (): void {
+    $company = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($company);
+    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create([
+        'company_id' => $company->id,
+        'password' => 'CurrentPassword123',
+    ]);
+
+    $this->actingAs($assistant)
+        ->get(route('account.settings.edit'))
+        ->assertOk()
+        ->assertSee($assistant->email)
+        ->assertSee(route('mfa.edit'), false)
+        ->assertDontSee(route('billing.index'), false)
+        ->assertDontSee(route('branches.index'), false);
+
+    $this->actingAs($assistant)
+        ->put(route('account.settings.profile.update'), ['name' => 'Assistant Name'])
+        ->assertRedirect();
+
+    $this->actingAs($assistant)
+        ->put(route('account.settings.password.update'), [
+            'current_password' => 'CurrentPassword123',
+            'password' => 'NewSecurePassword123',
+            'password_confirmation' => 'NewSecurePassword123',
+        ])
+        ->assertRedirect();
+
+    $this->actingAs($assistant)->get(route('mfa.edit'))->assertOk();
+    $this->actingAs($assistant)->get(route('shop.settings.edit'))->assertForbidden();
+    expect($assistant->fresh()->name)->toBe('Assistant Name')
+        ->and(Hash::check('NewSecurePassword123', $assistant->fresh()->password))->toBeTrue();
 });
 
 test('customer can respond to a proof on the tracking page', function (): void {

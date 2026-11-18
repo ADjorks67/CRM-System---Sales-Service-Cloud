@@ -122,3 +122,89 @@ test('growth staff limit is higher than starter assistant limit', function (): v
 
     expect(User::query()->where('company_id', $shop->id)->where('role_id', $role->id)->count())->toBe(3);
 });
+
+test('designer cannot open team or insights', function (): void {
+    ['shop' => $shop] = growthShop();
+    $designer = User::factory()->withRole(RoleSlug::Designer->value)->create(['company_id' => $shop->id]);
+
+    $this->actingAs($designer)->get(route('team.index'))->assertForbidden();
+    $this->actingAs($designer)->get(route('insights.index'))->assertForbidden();
+    $this->actingAs($designer)->get(route('growth.design'))->assertOk();
+});
+
+test('cashier can open weekly payments and not team', function (): void {
+    ['shop' => $shop] = growthShop();
+    $branch = Branch::factory()->create(['tenant_id' => $shop->id, 'is_primary' => true, 'status' => 'live']);
+    $cashier = User::factory()->withRole(RoleSlug::Cashier->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => $branch->id,
+    ]);
+
+    $this->actingAs($cashier)->get(route('growth.cashier.payments'))->assertOk()->assertSee('Recorded by me', false);
+    $this->actingAs($cashier)->get(route('team.index'))->assertForbidden();
+    $this->actingAs($cashier)->get(route('growth.design'))->assertForbidden();
+});
+
+test('branch manager cannot switch branches or move branch orders', function (): void {
+    ['shop' => $shop] = growthShop();
+    $branchA = Branch::factory()->create(['tenant_id' => $shop->id, 'name' => 'A']);
+    $branchB = Branch::factory()->create(['tenant_id' => $shop->id, 'name' => 'B']);
+    $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => $branchA->id,
+    ]);
+    $order = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'branch_id' => $branchA->id]);
+
+    $this->actingAs($manager)
+        ->post(route('branches.switch'), ['branch_id' => $branchB->id])
+        ->assertForbidden();
+
+    $this->actingAs($manager)
+        ->post(route('orders.transfer-branch', $order), ['branch_id' => $branchB->id])
+        ->assertForbidden();
+});
+
+test('growth staff cannot open unassigned orders or the owner home dashboard', function (): void {
+    ['shop' => $shop] = growthShop();
+    $branch = Branch::factory()->create(['tenant_id' => $shop->id]);
+    $designer = User::factory()->withRole(RoleSlug::Designer->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => $branch->id,
+    ]);
+    $order = PrintOrder::factory()->create([
+        'tenant_id' => $shop->id,
+        'branch_id' => $branch->id,
+        'assigned_to_user_id' => null,
+    ]);
+
+    $this->actingAs($designer)->get(route('orders.show', $order))->assertForbidden();
+    $this->actingAs($designer)->get(route('today'))->assertRedirect(route('growth.design'));
+    $this->actingAs($designer)->get(route('today.poll'))->assertForbidden();
+});
+
+test('cashier without a branch cannot view shop orders or production files', function (): void {
+    ['shop' => $shop] = growthShop();
+    $cashier = User::factory()->withRole(RoleSlug::Cashier->value)->create(['company_id' => $shop->id]);
+    $order = PrintOrder::factory()->create(['tenant_id' => $shop->id]);
+
+    $this->actingAs($cashier)->get(route('orders.show', $order))->assertForbidden();
+    $this->actingAs($cashier)->get(route('growth.cashier'))->assertForbidden();
+    $this->actingAs($cashier)->get(route('invoices.index'))->assertForbidden();
+});
+
+test('branch manager cannot view another branch customer profile', function (): void {
+    ['shop' => $shop] = growthShop();
+    $branchA = Branch::factory()->create(['tenant_id' => $shop->id]);
+    $branchB = Branch::factory()->create(['tenant_id' => $shop->id]);
+    $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => $branchA->id,
+    ]);
+    $order = PrintOrder::factory()->create([
+        'tenant_id' => $shop->id,
+        'branch_id' => $branchB->id,
+    ]);
+
+    $this->actingAs($manager)->get(route('customers.show', $order->customer))->assertNotFound();
+    $this->actingAs($manager)->get(route('quotations.index'))->assertForbidden();
+});

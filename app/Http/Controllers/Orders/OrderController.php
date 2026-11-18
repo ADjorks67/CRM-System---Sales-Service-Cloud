@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Orders;
 
 use App\Enums\PrintOrderStatus;
 use App\Enums\RoleSlug;
+use App\Http\Controllers\Branches\BranchSwitchController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Orders\ConfirmOrderDeadlineRequest;
 use App\Http\Requests\Orders\ConfirmOrderPriceRequest;
 use App\Http\Requests\Orders\UpdateOrderDetailsRequest;
 use App\Http\Requests\Orders\UpdateOrderStatusRequest;
+use App\Models\Branch;
 use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
@@ -31,6 +33,9 @@ class OrderController extends Controller
     public function index(Request $request): View
     {
         $this->authorize('viewAny', PrintOrder::class);
+        $request->validate([
+            'workflow' => ['nullable', 'in:all,new,active,design,production,ready'],
+        ]);
 
         $user = $request->user();
         $query = PrintOrder::query()->with(['customer', 'branch', 'assignedTo'])->latest();
@@ -38,15 +43,41 @@ class OrderController extends Controller
         if ($user?->hasRole(RoleSlug::BranchManager) && $user->branch_id) {
             $query->where('branch_id', $user->branch_id);
         } elseif ($user?->hasRole(RoleSlug::Designer) || $user?->hasRole(RoleSlug::Production)) {
-            $query->where(function ($q) use ($user): void {
-                $q->where('assigned_to_user_id', $user->id);
-                if ($user->branch_id) {
-                    $q->orWhere('branch_id', $user->branch_id);
-                }
-            });
+            $query->where('assigned_to_user_id', $user->id);
         } elseif ($user?->hasRole(RoleSlug::Cashier) && $user->branch_id) {
             $query->where('branch_id', $user->branch_id);
+        } elseif ($sessionBranch = session(BranchSwitchController::SESSION_KEY)) {
+            $query->where('branch_id', (int) $sessionBranch);
         }
+
+        $workflow = $request->string('workflow')->toString() ?: 'all';
+        match ($workflow) {
+            'new' => $query->whereIn('status', [
+                PrintOrderStatus::NewRequest->value,
+                PrintOrderStatus::UnderReview->value,
+            ]),
+            'active' => $query->where(function ($orders): void {
+                $orders->whereIn('status', [
+                    PrintOrderStatus::Confirmed->value,
+                    PrintOrderStatus::OnHold->value,
+                ])->orWhere(function ($needsInformation): void {
+                    $needsInformation->where('status', PrintOrderStatus::NeedsInformation->value)
+                        ->where(function ($jobTypes): void {
+                            $jobTypes->whereNull('job_type')->orWhere('job_type', '!=', 'design');
+                        });
+                });
+            }),
+            'design' => $query->where(function ($orders): void {
+                $orders->where('status', PrintOrderStatus::AwaitingApproval->value)
+                    ->orWhere(function ($needsInformation): void {
+                        $needsInformation->where('status', PrintOrderStatus::NeedsInformation->value)
+                            ->where('job_type', 'design');
+                    });
+            }),
+            'production' => $query->where('status', PrintOrderStatus::Production->value),
+            'ready' => $query->where('status', PrintOrderStatus::ReadyForCollection->value),
+            default => null,
+        };
 
         if ($status = $request->string('status')->toString()) {
             $query->where('status', $status);
@@ -105,12 +136,26 @@ class OrderController extends Controller
                             ->orWhere('phone', 'ilike', "%{$search}%")
                             ->orWhere('phone_normalized', 'ilike', "%{$search}%");
                     });
+
+                if (ctype_digit($search)) {
+                    $q->orWhereKey((int) $search)
+                        ->orWhereHas('customer', fn ($customer) => $customer->whereKey((int) $search));
+                }
             });
         }
 
         return view('orders.index', [
             'orders' => $query->paginate(25)->withQueryString(),
             'statuses' => PrintOrderStatus::cases(),
+            'workflow' => $workflow,
+            'workflows' => [
+                'all' => 'All orders',
+                'new' => 'New orders',
+                'active' => 'Active orders',
+                'design' => 'Design & proof',
+                'production' => 'In production',
+                'ready' => 'Ready for collection',
+            ],
         ]);
     }
 
@@ -118,7 +163,14 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['customer', 'branch', 'assignedTo', 'files', 'payments.recordedBy', 'statusHistories.changedBy', 'proofs']);
+        $order->load([
+            'customer',
+            'branch',
+            'assignedTo',
+            'files',
+            'statusHistories' => fn ($query) => $query->with('changedBy')->oldest(),
+            'proofs',
+        ]);
 
         $wa = null;
         $shopPhone = $request->user()?->company?->phone
@@ -131,6 +183,10 @@ class OrderController extends Controller
         $status = $order->status instanceof PrintOrderStatus
             ? $order->status
             : PrintOrderStatus::from((string) $order->status);
+        $allowedTransitions = collect($this->workflow->allowedTransitions($status))
+            ->filter(fn (PrintOrderStatus $nextStatus): bool => $request->user()->can('transitionStatus', [$order, $nextStatus]))
+            ->values()
+            ->all();
 
         $customerFiles = $order->files->where('source', 'customer')->values();
         $shopFiles = $order->files->filter(fn ($file) => ($file->source ?? 'shop') !== 'customer')->values();
@@ -138,7 +194,7 @@ class OrderController extends Controller
         $hasGrowth = $shop ? $this->entitlements->hasGrowth($shop) : false;
         $assignableStaff = collect();
         if ($hasGrowth && $request->user()?->can('assign', $order)) {
-            $assignableStaff = User::query()
+            $staffQuery = User::query()
                 ->where('company_id', $shop->id)
                 ->whereHas('role', fn ($q) => $q->whereIn('slug', [
                     RoleSlug::ShopAssistant->value,
@@ -146,17 +202,30 @@ class OrderController extends Controller
                     RoleSlug::Designer->value,
                     RoleSlug::Production->value,
                     RoleSlug::Cashier->value,
-                ]))
-                ->orderBy('name')
-                ->get(['id', 'name', 'branch_id', 'role_id']);
+                ]));
+            if ($request->user()->hasRole(RoleSlug::BranchManager)) {
+                $staffQuery->where('branch_id', $request->user()->branch_id);
+            }
+            $assignableStaff = $staffQuery->orderBy('name')->get(['id', 'name', 'branch_id', 'role_id']);
         }
+
+        $liveBranches = $shop
+            ? Branch::query()
+                ->where('tenant_id', $shop->id)
+                ->where(function ($q): void {
+                    $q->where('status', 'live')->orWhereNull('status');
+                })
+                ->when($request->user()?->hasRole(RoleSlug::BranchManager), fn ($q) => $q->whereKey($request->user()->branch_id))
+                ->orderBy('name')
+                ->get()
+            : collect();
 
         return view('orders.show', [
             'order' => $order,
             'whatsappUrl' => $wa,
             'depositRequired' => $shop ? $this->deposits->depositRequiredAmount($order, $shop) : 0.0,
             'depositPercent' => $shop ? $this->deposits->depositPercent($order, $shop) : 0.0,
-            'allowedTransitions' => $this->workflow->allowedTransitions($status),
+            'allowedTransitions' => $allowedTransitions,
             'nextStep' => $this->workflow->nextStepPanel($order),
             'customerFiles' => $customerFiles,
             'shopFiles' => $shopFiles,
@@ -164,6 +233,10 @@ class OrderController extends Controller
             'shopSlug' => $shop?->slug,
             'hasGrowth' => $hasGrowth,
             'assignableStaff' => $assignableStaff,
+            'liveBranches' => $liveBranches,
+            'canDownloadProofs' => ! $request->user()?->hasRole(RoleSlug::Cashier),
+            'showFiles' => ! $request->user()?->hasRole(RoleSlug::Production)
+                && ! $request->user()?->hasRole(RoleSlug::Cashier),
         ]);
     }
 
@@ -210,8 +283,6 @@ class OrderController extends Controller
 
     public function updateStatus(UpdateOrderStatusRequest $request, PrintOrder $order): RedirectResponse
     {
-        $this->authorize('update', $order);
-
         $this->workflow->transition(
             $order,
             PrintOrderStatus::from($request->string('status')->toString()),

@@ -36,45 +36,69 @@ class StaffInvitationController extends Controller
         $company = $user?->company;
         abort_unless($company !== null, 403);
 
-        $members = User::query()
+        $managerBranchId = $user->hasRole(RoleSlug::BranchManager) ? $user->branch_id : null;
+        abort_if($user->hasRole(RoleSlug::BranchManager) && $managerBranchId === null, 403);
+
+        $membersQuery = User::query()
             ->with('role')
             ->where('company_id', $company->id)
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
 
-        $pending = StaffInvitation::query()
+        if ($managerBranchId !== null) {
+            $membersQuery->where('branch_id', $managerBranchId);
+        }
+
+        $members = $membersQuery->get();
+
+        $pendingQuery = StaffInvitation::query()
             ->with(['role', 'branch'])
             ->where('tenant_id', $company->id)
             ->whereNull('accepted_at')
             ->whereNull('revoked_at')
-            ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('created_at');
 
-        $inactiveAssignments = StaffBranchAssignment::query()
+        if ($managerBranchId !== null) {
+            $pendingQuery->where('branch_id', $managerBranchId);
+        }
+
+        $pending = $pendingQuery->get();
+
+        $inactiveAssignmentsQuery = StaffBranchAssignment::query()
             ->with(['user', 'branch', 'role'])
             ->where('tenant_id', $company->id)
             ->where('is_active', false)
             ->whereNull('deactivated_at')
-            ->orderByDesc('id')
-            ->get();
+            ->orderByDesc('id');
+
+        if ($managerBranchId !== null) {
+            $inactiveAssignmentsQuery->where('branch_id', $managerBranchId);
+        }
+
+        $inactiveAssignments = $inactiveAssignmentsQuery->get();
+
+        $branchesQuery = Branch::withoutGlobalScopes()
+            ->where('tenant_id', $company->id)
+            ->orderBy('name');
+
+        if ($managerBranchId !== null) {
+            $branchesQuery->whereKey($managerBranchId);
+        }
 
         return view('team.index', [
             'company' => $company,
             'members' => $members,
             'pending' => $pending,
             'roles' => $this->assignableRoles($user),
-            'branches' => Branch::withoutGlobalScopes()
-                ->where('tenant_id', $company->id)
-                ->orderBy('name')
-                ->get(),
+            'branches' => $branchesQuery->get(),
             'staffLimit' => $this->entitlements->staffLimitFor($company),
             'staffUsed' => $members->filter(fn (User $m) => ! $m->isShopOwner())->count(),
             'displayRoles' => RoleSlug::relataDisplayRoles(),
             'hasGrowth' => $this->entitlements->hasGrowth($company),
-            'billingSummary' => $this->entitlements->hasGrowth($company)
+            'billingSummary' => $user->isShopOwner() && $this->entitlements->hasGrowth($company)
                 ? $this->staffBilling->summarize($company)
                 : null,
             'inactiveAssignments' => $inactiveAssignments,
+            'managerScoped' => $managerBranchId !== null,
         ]);
     }
 
@@ -100,11 +124,16 @@ class StaffInvitationController extends Controller
 
     public function deactivateAssignment(Request $request, StaffBranchAssignment $assignment): RedirectResponse
     {
-        abort_unless($request->user()?->isShopOwner() || $request->user()?->hasRole(RoleSlug::BranchManager), 403);
-        $company = $request->user()->company;
+        $actor = $request->user();
+        abort_unless($actor?->isShopOwner() || $actor?->hasRole(RoleSlug::BranchManager), 403);
+        $company = $actor->company;
         abort_unless($company !== null && (int) $assignment->tenant_id === (int) $company->id, 404);
 
-        $assignment->deactivate($request->user());
+        if ($actor->hasRole(RoleSlug::BranchManager) && ! $actor->isShopOwner()) {
+            abort_unless((int) $assignment->branch_id === (int) $actor->branch_id, 403);
+        }
+
+        $assignment->deactivate($actor);
 
         return back()->with('success', 'Assignment deactivated. History is preserved and seats free for future billing.');
     }

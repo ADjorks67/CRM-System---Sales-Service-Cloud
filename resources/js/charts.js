@@ -40,7 +40,33 @@ function bootCharts(root = document) {
             return;
         }
 
-        if (kind === 'donut' || kind === 'doughnut') {
+        if (Array.isArray(config.datasets)) {
+            const colors = crmChartColors();
+            const toneColors = {
+                primary: colors.primary,
+                secondary: colors.secondary,
+                success: colors.success,
+                warning: colors.warning,
+                info: colors.info,
+            };
+            const datasets = config.datasets.map((dataset, index) => {
+                const { tone, palette, ...chartDataset } = dataset;
+
+                return {
+                    borderWidth: 0,
+                    borderRadius: 6,
+                    ...chartDataset,
+                    backgroundColor: chartDataset.backgroundColor
+                        || (palette ? colors.series : toneColors[tone] || colors.series[index % colors.series.length]),
+                };
+            });
+
+            createCrmChart(el, {
+                type: kind,
+                data: { labels: config.labels || [], datasets },
+                options: config.options || {},
+            });
+        } else if (kind === 'donut' || kind === 'doughnut') {
             createDonutChart(el, config);
         } else if (kind === 'funnel') {
             createFunnelChart(el, config);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Orders;
 
+use App\Enums\RoleSlug;
 use App\Models\PrintOrder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,7 +14,11 @@ class UpdateOrderDetailsRequest extends FormRequest
         /** @var PrintOrder|null $order */
         $order = $this->route('order');
 
-        return $this->user()?->can('update', $order) ?? false;
+        $user = $this->user();
+
+        return $user !== null
+            && ($user->isShopOwner() || $user->hasRole(RoleSlug::ShopAssistant) || $user->hasRole(RoleSlug::BranchManager))
+            && $user->can('update', $order);
     }
 
     /**
