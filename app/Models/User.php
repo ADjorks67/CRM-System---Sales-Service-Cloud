@@ -67,11 +67,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(MfaBackupCode::class);
     }
 
-    public function apiTokens(): HasMany
-    {
-        return $this->hasMany(ApiToken::class);
-    }
-
     public function hasRole(RoleSlug|string $role): bool
     {
         $slug = $role instanceof RoleSlug ? $role->value : $role;

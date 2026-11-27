@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'size_bytes',
     'kind',
     'source',
+    'visibility',
+    'customer_label',
 ])]
 class OrderFile extends Model
 {

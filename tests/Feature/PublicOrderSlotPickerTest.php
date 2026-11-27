@@ -89,6 +89,13 @@ test('public order rejects an unavailable pickup slot with contact guidance', fu
         'phone' => '0249998877',
         'job_type' => 'document_printing',
         'quantity' => 1,
+        'specifications' => [
+            'pages' => 5,
+            'copies' => 1,
+            'size' => 'a4',
+            'color' => 'black_white',
+            'sides' => 'single',
+        ],
         'requested_deadline_at' => '2026-11-11T15:00',
         'consent' => '1',
     ])->assertSessionHasErrors('requested_deadline_at');

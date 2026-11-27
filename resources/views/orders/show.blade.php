@@ -1,144 +1,181 @@
 @extends('layouts.app')
 
 @php
+    use App\Enums\PrintOrderStatus;
+    use App\Enums\RoleSlug;
     use App\Support\RelataDate;
-    use App\Support\RelataLabels;
-    $tabs = [
-        'details' => 'Details',
-    ];
-    if ($showFiles ?? true) {
-        $tabs['files'] = 'Files';
+
+    $status = $order->status;
+    $isClosed = in_array($status, [PrintOrderStatus::Completed, PrintOrderStatus::Cancelled], true);
+    $isAccepting = in_array($status, [PrintOrderStatus::NewRequest, PrintOrderStatus::UnderReview], true);
+    $isPreProduction = in_array($status, [
+        PrintOrderStatus::NewRequest,
+        PrintOrderStatus::UnderReview,
+        PrintOrderStatus::NeedsInformation,
+        PrintOrderStatus::AwaitingApproval,
+        PrintOrderStatus::Confirmed,
+        PrintOrderStatus::OnHold,
+    ], true);
+    $pickupInputValue = old(
+        'confirmed_deadline_at',
+        ($order->confirmed_deadline_at ?? $order->requested_deadline_at)?->format('Y-m-d\\TH:i')
+    );
+    $tabs = ['specifications' => 'Specifications', 'activity' => 'Activity'];
+    if (($showFiles ?? true)) {
+        $tabs['files'] = 'Files ('.$order->files->count().')';
     }
-    if (($needsProofs ?? false) && ! auth()->user()?->hasRole(\App\Enums\RoleSlug::Cashier)) {
+    if (($needsProofs ?? false) && ! auth()->user()?->hasRole(RoleSlug::Cashier)) {
         $tabs['proofs'] = 'Proofs';
     }
+    $stages = [
+        PrintOrderStatus::NewRequest->value => 'New',
+        PrintOrderStatus::NeedsInformation->value => 'Awaiting Customer',
+        PrintOrderStatus::Confirmed->value => 'Accepted',
+        PrintOrderStatus::AwaitingApproval->value => 'Design & Proof',
+        PrintOrderStatus::Production->value => 'In Production',
+        PrintOrderStatus::ReadyForCollection->value => 'Ready for Collection',
+        PrintOrderStatus::Completed->value => 'Completed',
+    ];
+    $stageStatus = match ($status) {
+        PrintOrderStatus::UnderReview => PrintOrderStatus::NewRequest,
+        PrintOrderStatus::OnHold => PrintOrderStatus::Confirmed,
+        default => $status,
+    };
+    $currentStage = array_search($stageStatus->value, array_keys($stages), true);
 @endphp
 
 @section('title', ($order->reference ?? 'Order').' · '.config('app.name'))
 
 @section('content')
-    <div class="relative z-10 mb-4 rounded-xl border border-border bg-card/95 p-4 shadow-sm lg:sticky lg:top-20 lg:backdrop-blur">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+    <header class="mb-5 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
                 <p class="text-xs uppercase tracking-wide text-muted">Order</p>
-                <h1 class="truncate text-xl font-semibold text-primary sm:text-2xl">{{ $order->reference }}</h1>
-                <p class="mt-1 text-sm text-secondary">
-                    {{ $order->customer?->name }}
-                    @if ($order->customer?->phone)
-                        · <a class="text-accent no-underline hover:underline" href="tel:{{ $order->customer->phone }}">{{ $order->customer->phone }}</a>
-                    @endif
-                </p>
+                <h1 class="text-xl font-semibold sm:text-2xl">{{ $order->reference ?: '#'.$order->id }}</h1>
+                <a class="mt-1 inline-block text-sm text-primary underline" href="{{ route('customers.show', $order->customer) }}">{{ $order->customer?->name ?: 'Customer' }}</a>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <span class="rounded-full border border-border bg-surface px-3 py-1 text-sm">{{ $order->status?->label() }}</span>
-                <span class="rounded-full border border-border bg-surface px-3 py-1 text-sm">
-                    {{ $order->confirmed_deadline_at ? RelataDate::friendly($order->confirmed_deadline_at) : 'Deadline not confirmed' }}
-                </span>
+                <x-ui.status-badge :status="$order->status" />
+                <span class="rounded-full border border-border bg-surface px-3 py-1 text-sm">{{ $order->confirmed_deadline_at ? RelataDate::friendly($order->confirmed_deadline_at) : ($order->requested_deadline_at ? 'Requested '.RelataDate::friendly($order->requested_deadline_at) : 'No deadline set') }}</span>
             </div>
         </div>
-    </div>
 
-    @can('managePayments', $order)
-        <section class="mb-6 rounded-xl border border-border bg-surface p-4" aria-label="Payment status summary">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <dl class="grid flex-1 grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                    <div><dt class="text-xs text-muted">Order total</dt><dd class="mt-1 font-medium">{{ $order->quoted_amount !== null ? 'GH₵ '.number_format((float) $order->quoted_amount, 2) : 'Not set' }}</dd></div>
-                    <div><dt class="text-xs text-muted">Amount paid</dt><dd class="mt-1 font-medium">GH₵ {{ $order->amountPaidFormatted() }}</dd></div>
-                    <div><dt class="text-xs text-muted">Outstanding</dt><dd class="mt-1 font-medium">GH₵ {{ $order->balanceDue() }}</dd></div>
-                    <div><dt class="text-xs text-muted">Payment status</dt><dd class="mt-1 font-medium">{{ ucfirst((string) $order->payment_status) }}</dd></div>
-                </dl>
-                <a class="btn btn-secondary" href="{{ route('payments.record.order', $order) }}">Record payment</a>
-            </div>
-        </section>
-    @endcan
+        @if ($status === PrintOrderStatus::Completed)
+            <p class="mt-3 text-sm text-secondary">Completed on {{ $completedAt ? RelataDate::friendly($completedAt) : 'date unavailable' }}.</p>
+        @elseif ($status === PrintOrderStatus::Cancelled)
+            <p class="mt-3 text-sm text-secondary">Cancelled on {{ $order->statusHistories->last()?->created_at ? RelataDate::friendly($order->statusHistories->last()->created_at) : 'date unavailable' }}.</p>
+        @endif
 
-    @if (! auth()->user()?->hasRole(\App\Enums\RoleSlug::Designer) && ! auth()->user()?->hasRole(\App\Enums\RoleSlug::Cashier))
-    <section class="form-section mb-6" aria-labelledby="next-step-heading">
-        <header class="form-section__header">
-            <h2 id="next-step-heading">Next step</h2>
-            <p>{{ $nextStep['description'] }}</p>
-        </header>
-        <div class="flex flex-wrap items-end gap-4">
-            <div class="min-w-0 flex-1">
-                <p class="text-lg font-semibold text-primary">{{ $nextStep['title'] }}</p>
-            </div>
-            @if (! empty($nextStep['primary_status']) && collect($allowedTransitions)->contains(fn ($s) => $s->value === $nextStep['primary_status']))
-                <form method="post" action="{{ route('orders.status', $order) }}">
-                    @csrf
-                    <input type="hidden" name="status" value="{{ $nextStep['primary_status'] }}">
-                    <button class="btn btn-primary" type="submit">{{ $nextStep['primary_label'] }}</button>
+        @if ($status !== PrintOrderStatus::Cancelled)
+            <ol class="mt-5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-7" aria-label="Order progress">
+                @foreach ($stages as $stageStatusValue => $stageLabel)
+                    @php($isReached = $currentStage !== false && $loop->index <= $currentStage)
+                    <li class="rounded-lg border border-border px-2 py-2 {{ $isReached ? 'bg-surface-raised text-primary' : 'text-muted' }}">
+                        <span class="mr-1" aria-hidden="true">{{ $isReached ? '✓' : $loop->iteration }}</span>{{ $stageLabel }}
+                    </li>
+                @endforeach
+            </ol>
+        @endif
+
+        @if ($isAccepting && ! auth()->user()?->hasRole(RoleSlug::Designer) && ! auth()->user()?->hasRole(RoleSlug::Cashier) && $canEditPrice)
+            <section class="mt-4 border-t border-border pt-4" aria-labelledby="accept-order-heading">
+                <div><h2 id="accept-order-heading" class="font-semibold">Review and confirm</h2><p class="mt-1 text-sm text-secondary">Set the price and confirm the requested pickup before accepting.</p></div>
+                <form method="post" action="{{ route('orders.accept', $order) }}" class="mt-3 grid gap-3 sm:grid-cols-2">@csrf
+                    <div><label class="form-label" for="accept_quoted_amount">Price (GH₵)</label><input id="accept_quoted_amount" class="crm-input" type="number" min="0" step="0.01" name="quoted_amount" value="{{ old('quoted_amount', $order->quoted_amount) }}" data-quote-input data-initial-quote="{{ $order->quoted_amount ?? '' }}" required></div>
+                    @if ($order->quoted_amount !== null)
+                        <div><label class="form-label" for="accept_change_reason">Reason for price change</label><input id="accept_change_reason" class="crm-input" name="change_reason" maxlength="1000" data-quote-reason placeholder="Required only if the price changes"></div>
+                    @endif
+                    <div><label class="form-label" for="accept_confirmed_deadline_at">Confirmed pickup</label><input id="accept_confirmed_deadline_at" class="crm-input" type="datetime-local" name="confirmed_deadline_at" value="{{ $pickupInputValue }}"></div>
+                    <div><label class="form-label" for="customer_note">Optional note to customer</label><input id="customer_note" class="crm-input" name="customer_note" maxlength="2000" value="{{ old('customer_note', $order->customer_note) }}"></div>
+                    <div class="sm:col-span-2"><button class="btn btn-primary" type="submit">Accept order</button></div>
                 </form>
-            @endif
-        </div>
-        <div class="mt-4 grid gap-4 lg:grid-cols-3">
-            <div>
-                <h3 class="mb-2 text-sm font-semibold text-muted">Update status</h3>
-                @if (count($allowedTransitions) === 0)
-                    <p class="text-sm text-secondary">No further status changes.</p>
-                @else
-                    <form method="post" action="{{ route('orders.status', $order) }}" class="space-y-2">
+            </section>
+        @endif
+
+        @if (! $isClosed && ! $isAccepting && ! auth()->user()?->hasRole(RoleSlug::Designer) && ! auth()->user()?->hasRole(RoleSlug::Cashier))
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <div><h2 class="font-semibold">{{ $nextStep['title'] }}</h2><p class="mt-1 text-sm text-secondary">{{ $nextStep['description'] }}</p></div>
+                @if (! empty($nextStep['primary_status']) && collect($allowedTransitions)->contains(fn ($transition) => $transition->value === $nextStep['primary_status']))
+                    <form method="post" action="{{ route('orders.status', $order) }}" class="flex flex-wrap items-center gap-3">
                         @csrf
-                        <select name="status" class="crm-input" required>
-                            @foreach ($allowedTransitions as $status)
-                                <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                            @endforeach
-                        </select>
-                        <input name="note" class="crm-input" placeholder="Optional note">
-                        <button class="btn btn-secondary" type="submit">Save status</button>
+                        <input type="hidden" name="status" value="{{ $nextStep['primary_status'] }}">
+                        @if ($nextStep['primary_status'] === PrintOrderStatus::Completed->value)
+                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="collection_confirmed" value="1" required> Customer collected this order</label>
+                        @endif
+                        <button class="btn btn-primary" type="submit">{{ $nextStep['primary_label'] }}</button>
+                    </form>
+                @elseif ($status === PrintOrderStatus::Confirmed && $order->quoted_amount === null && $canEditPrice)
+                    <form method="post" action="{{ route('orders.confirm-price', $order) }}" class="flex flex-wrap items-end gap-2">
+                        @csrf
+                        <div><label class="form-label" for="confirmed_quote">Price (GH₵)</label><input id="confirmed_quote" class="crm-input" type="number" name="quoted_amount" min="0" step="0.01" required></div>
+                        <button class="btn btn-primary" type="submit">Confirm price</button>
                     </form>
                 @endif
             </div>
-            <div>
-                <h3 class="mb-2 text-sm font-semibold text-muted">Confirm pickup time</h3>
-                @can('confirmDeadline', $order)
-                <form method="post" action="{{ route('orders.confirm-deadline', $order) }}" class="space-y-2">
-                    @csrf
-                    <input type="datetime-local" name="confirmed_deadline_at" required class="crm-input" value="{{ old('confirmed_deadline_at', $order->confirmed_deadline_at?->format('Y-m-d\TH:i')) }}">
-                    <button class="btn btn-secondary" type="submit">Confirm time</button>
-                </form>
-                @endcan
-            </div>
-            <div>
-                <h3 class="mb-2 text-sm font-semibold text-muted">Confirm price</h3>
-                @can('confirmPrice', $order)
-                <form method="post" action="{{ route('orders.confirm-price', $order) }}" class="space-y-2">
-                    @csrf
-                    <input type="number" step="0.01" min="0" name="quoted_amount" required class="crm-input" value="{{ old('quoted_amount', $order->quoted_amount) }}" placeholder="0.00">
-                    <button class="btn btn-secondary" type="submit">Confirm price</button>
-                </form>
-                @endcan
-            </div>
-        </div>
-    </section>
-    @endif
+        @endif
 
-    <div class="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Order sections" data-order-tabs>
-        @foreach ($tabs as $id => $label)
-            <button
-                type="button"
-                role="tab"
-                id="tab-{{ $id }}"
-                class="order-tab inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium text-secondary hover:text-primary data-[active=true]:border-b-2 data-[active=true]:border-accent data-[active=true]:text-primary sm:px-4"
-                data-tab="{{ $id }}"
-                aria-controls="panel-{{ $id }}"
-                aria-selected="{{ $loop->first ? 'true' : 'false' }}"
-                data-active="{{ $loop->first ? 'true' : 'false' }}"
-            >{{ $label }}</button>
-        @endforeach
+        @if (! $isClosed && ! $isAccepting && auth()->user()?->can('confirmDeadline', $order))
+            <form method="post" action="{{ route('orders.confirm-deadline', $order) }}" class="mt-4 flex flex-wrap items-end gap-3 border-t border-border pt-4">@csrf
+                <div class="min-w-[15rem] flex-1"><label class="form-label" for="confirmed_deadline_at">Confirmed pickup</label><input id="confirmed_deadline_at" class="crm-input" type="datetime-local" name="confirmed_deadline_at" value="{{ $order->confirmed_deadline_at?->format('Y-m-d\\TH:i') }}"></div>
+                <button class="btn btn-secondary" type="submit">Save pickup</button>
+            </form>
+        @endif
+
+        @if ($status === PrintOrderStatus::ReadyForCollection && $whatsappUrl)
+            <p class="mt-3"><a class="btn btn-secondary" href="{{ $whatsappUrl }}" target="_blank" rel="noopener">Notify customer</a></p>
+        @endif
+        @can('reopen', $order)
+            <form method="post" action="{{ route('orders.reopen', $order) }}" class="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+                @csrf<input class="crm-input min-w-0 flex-1" name="note" maxlength="2000" placeholder="Reopen reason (optional)">
+                <button class="btn btn-secondary" type="submit">Reopen order</button>
+            </form>
+        @endcan
+    </header>
+
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <main class="min-w-0">
+            <div class="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px" role="tablist" aria-label="Order details" data-order-tabs>
+                @foreach ($tabs as $id => $label)
+                    <button type="button" role="tab" id="tab-{{ $id }}" class="order-tab inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium text-secondary hover:text-primary data-[active=true]:border-b-2 data-[active=true]:border-accent data-[active=true]:text-primary" data-tab="{{ $id }}" aria-controls="panel-{{ $id }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-active="{{ $loop->first ? 'true' : 'false' }}">{{ $label }}</button>
+                @endforeach
+            </div>
+            @foreach ($tabs as $id => $label)
+                <section id="panel-{{ $id }}" role="tabpanel" aria-labelledby="tab-{{ $id }}" class="order-tab-panel {{ $loop->first ? '' : 'hidden' }}" data-panel="{{ $id }}" @if (! $loop->first) hidden @endif>
+                    @include('orders.partials.tab-'.$id)
+                </section>
+            @endforeach
+        </main>
+
+        <aside class="space-y-4">
+            <section class="rounded-xl border border-border bg-card p-4">
+                <h2 class="font-semibold">Customer</h2>
+                <a class="mt-2 inline-block text-sm font-medium underline" href="{{ route('customers.show', $order->customer) }}">{{ $order->customer?->name ?: 'Customer' }}</a>
+                <p class="mt-1 text-sm text-secondary">{{ $order->customer?->phone ?: 'No phone provided' }}</p>
+                <p class="text-sm text-secondary">{{ $order->customer?->email ?: 'No email provided' }}</p>
+            </section>
+
+            @can('managePayments', $order)
+                <section class="rounded-xl border border-border bg-card p-4" aria-label="Payment summary">
+                    <h2 class="font-semibold">Payment summary</h2>
+                    <dl class="mt-3 space-y-2 text-sm">
+                        <div class="flex justify-between gap-3"><dt class="text-secondary">Total</dt><dd>{{ $order->quoted_amount !== null ? 'GH₵ '.number_format((float) $order->quoted_amount, 2) : 'Not set' }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-secondary">Paid</dt><dd>GH₵ {{ $order->amountPaidFormatted() }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-secondary">Balance</dt><dd><x-ui.status-badge :status="$order->balanceDue()" kind="balance">GH₵ {{ $order->balanceDue() }}</x-ui.status-badge></dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-secondary">Status</dt><dd><x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst((string) $order->payment_status) }}</x-ui.status-badge></dd></div>
+                    </dl>
+                    <a class="btn btn-secondary mt-3 w-full" href="{{ route('payments.record.order', $order) }}">Record payment</a>
+                </section>
+            @endcan
+
+            @if ($showFiles ?? true)
+                <section class="rounded-xl border border-border bg-card p-4">
+                    <h2 class="font-semibold">Files · {{ $order->files->count() }}</h2>
+                    <p class="mt-1 text-sm text-secondary">Open the Files tab for downloads and uploads.</p>
+                    <button type="button" class="btn btn-secondary mt-3 w-full" data-open-tab="files">Open Files</button>
+                </section>
+            @endif
+        </aside>
     </div>
-
-    @foreach ($tabs as $id => $label)
-        <div
-            id="panel-{{ $id }}"
-            role="tabpanel"
-            aria-labelledby="tab-{{ $id }}"
-            class="order-tab-panel {{ $loop->first ? '' : 'hidden' }}"
-            data-panel="{{ $id }}"
-            @if (! $loop->first) hidden @endif
-        >
-            @include('orders.partials.tab-'.$id)
-        </div>
-    @endforeach
 @endsection
 
 @push('scripts')
@@ -148,47 +185,32 @@
     if (!root) return;
     const tabs = [...root.querySelectorAll('[data-tab]')];
     const panels = [...document.querySelectorAll('[data-panel]')];
-
-    const activate = (id, pushHash = true) => {
+    const activate = (id, updateHash = true) => {
         tabs.forEach((tab) => {
-            const on = tab.dataset.tab === id;
-            tab.setAttribute('aria-selected', on ? 'true' : 'false');
-            tab.dataset.active = on ? 'true' : 'false';
-            tab.tabIndex = on ? 0 : -1;
+            const active = tab.dataset.tab === id;
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.dataset.active = active ? 'true' : 'false';
+            tab.tabIndex = active ? 0 : -1;
         });
         panels.forEach((panel) => {
-            const on = panel.dataset.panel === id;
-            panel.classList.toggle('hidden', !on);
-            panel.hidden = !on;
+            const active = panel.dataset.panel === id;
+            panel.classList.toggle('hidden', !active);
+            panel.hidden = !active;
         });
-        if (pushHash) {
-            history.replaceState(null, '', '#' + id);
-        }
+        if (updateHash) history.replaceState(null, '', '#'+id);
     };
-
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => activate(tab.dataset.tab));
         tab.addEventListener('keydown', (event) => {
-            let next = null;
-            if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
-            if (event.key === 'ArrowLeft') next = tabs[(index - 1 + tabs.length) % tabs.length];
-            if (event.key === 'Home') next = tabs[0];
-            if (event.key === 'End') next = tabs[tabs.length - 1];
-            if (next) {
-                event.preventDefault();
-                next.focus();
-                activate(next.dataset.tab);
-            }
+            const next = event.key === 'ArrowRight' ? tabs[(index + 1) % tabs.length]
+                : event.key === 'ArrowLeft' ? tabs[(index - 1 + tabs.length) % tabs.length]
+                    : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null;
+            if (next) { event.preventDefault(); next.focus(); activate(next.dataset.tab); }
         });
     });
-
-    const fromHash = (location.hash || '#details').replace('#', '');
-    const initial = tabs.some((t) => t.dataset.tab === fromHash) ? fromHash : tabs[0]?.dataset.tab;
-    if (initial) activate(initial, false);
-    window.addEventListener('hashchange', () => {
-        const id = (location.hash || '#details').replace('#', '');
-        if (tabs.some((t) => t.dataset.tab === id)) activate(id, false);
-    });
+    document.querySelectorAll('[data-open-tab]').forEach((button) => button.addEventListener('click', () => activate(button.dataset.openTab)));
+    const initial = (location.hash || '#specifications').slice(1);
+    activate(tabs.some((tab) => tab.dataset.tab === initial) ? initial : tabs[0]?.dataset.tab, false);
 })();
 </script>
 @endpush

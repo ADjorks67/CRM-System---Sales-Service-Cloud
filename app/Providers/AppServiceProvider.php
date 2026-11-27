@@ -2,21 +2,11 @@
 
 namespace App\Providers;
 
-use App\Contracts\AttachmentScanner;
 use App\Contracts\PaymentGateway;
 use App\Enums\RoleSlug;
 use App\Http\Controllers\Branches\BranchSwitchController;
-use App\Models\Account;
-use App\Models\Attachment;
 use App\Models\Branch;
-use App\Models\Contact;
-use App\Models\CrmCase;
-use App\Models\Event;
-use App\Models\Lead;
-use App\Models\Opportunity;
-use App\Models\Task;
 use App\Models\User;
-use App\Services\EicarAttachmentScanner;
 use App\Services\Payments\ManualPaymentGateway;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Auth\SessionGuard;
@@ -32,24 +22,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TenantContext::class);
-        $this->app->bind(AttachmentScanner::class, EicarAttachmentScanner::class);
         $this->app->bind(PaymentGateway::class, ManualPaymentGateway::class);
     }
 
     public function boot(): void
     {
         Model::preventLazyLoading(! $this->app->isProduction() && ! $this->app->runningUnitTests());
-
-        View::composer('components.layout.sidebar', function ($view): void {
-            $user = auth()->user();
-            $openTaskCount = 0;
-
-            if ($user instanceof User) {
-                $openTaskCount = Task::query()->visibleTo($user)->open()->count();
-            }
-
-            $view->with('openTaskCount', $openTaskCount);
-        });
 
         View::composer('components.layout.topbar', function ($view): void {
             $user = auth()->user();
@@ -80,15 +58,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Relation::enforceMorphMap([
-            'account' => Account::class,
-            'contact' => Contact::class,
-            'lead' => Lead::class,
-            'opportunity' => Opportunity::class,
-            'case' => CrmCase::class,
-            'task' => Task::class,
-            'event' => Event::class,
             'user' => User::class,
-            'attachment' => Attachment::class,
         ]);
 
         // FR-AUTH-001: optional remember-me lasts 30 days.

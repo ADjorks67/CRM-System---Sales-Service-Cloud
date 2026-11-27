@@ -5,10 +5,6 @@ namespace App\Enums;
 enum RoleSlug: string
 {
     case SystemAdministrator = 'system_administrator';
-    case SalesManager = 'sales_manager';
-    case SalesRepresentative = 'sales_representative';
-    case ServiceRepresentative = 'service_representative';
-    case ReadOnlyUser = 'read_only_user';
     case ShopOwner = 'shop_owner';
     case ShopAssistant = 'shop_assistant';
     case BranchManager = 'branch_manager';
@@ -20,10 +16,6 @@ enum RoleSlug: string
     {
         return match ($this) {
             self::SystemAdministrator => 'Platform Administrator',
-            self::SalesManager => 'Sales Manager',
-            self::SalesRepresentative => 'Sales Representative',
-            self::ServiceRepresentative => 'Service Representative',
-            self::ReadOnlyUser => 'Read-Only User',
             self::ShopOwner => 'Shop Owner',
             self::ShopAssistant => 'Shop Assistant',
             self::BranchManager => 'Branch Manager',
@@ -135,17 +127,6 @@ enum RoleSlug: string
             self::Designer,
             self::Production,
             self::Cashier => true,
-            default => false,
-        };
-    }
-
-    public function isLegacyCrmRole(): bool
-    {
-        return match ($this) {
-            self::SalesManager,
-            self::SalesRepresentative,
-            self::ServiceRepresentative,
-            self::ReadOnlyUser => true,
             default => false,
         };
     }

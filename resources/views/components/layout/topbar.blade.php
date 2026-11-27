@@ -35,26 +35,7 @@
             @endif
         </div>
 
-        @unless ($isRelataShop)
-            <div class="relative order-last w-full max-w-md sm:order-none sm:ml-auto sm:w-72 lg:w-80">
-                <form action="{{ route('search.index') }}" method="get" role="search" class="relative flex" aria-label="Global search" id="global-search-form">
-                    <label for="global-search" class="sr-only">Search</label>
-                    <input
-                        id="global-search"
-                        type="search"
-                        name="q"
-                        value="{{ request('q') }}"
-                        placeholder="Search CRM…"
-                        minlength="2"
-                        class="crm-input crm-search"
-                        autocomplete="off"
-                        data-suggest-url="{{ route('search.suggest') }}"
-                    >
-                    <span class="crm-search-hint" aria-hidden="true">/</span>
-                </form>
-                <div id="global-search-suggest" class="absolute left-0 right-0 z-40 mt-1 hidden max-h-80 overflow-auto rounded-lg border border-border bg-card text-sm text-text shadow-lg" role="listbox"></div>
-            </div>
-        @else
+        @if ($isRelataShop)
             <div class="relative order-last w-full max-w-md sm:order-none sm:ml-auto sm:w-72 lg:w-80">
                 <form action="{{ route('orders.index') }}" method="get" role="search" class="relative flex" aria-label="Search orders" id="relata-order-search-form">
                     <label for="relata-order-search" class="sr-only">Search orders</label>
@@ -69,7 +50,7 @@
                     >
                 </form>
             </div>
-        @endunless
+        @endif
 
         @auth
             @if ($isRelataShop && ($liveBranches ?? collect())->count() > 1 && auth()->user()?->isShopOwner())
@@ -91,21 +72,11 @@
                     </select>
                 </form>
             @endif
-            <div class="hidden items-center gap-1.5 xl:flex">
-                @if ($isRelataShop)
-                    <x-button variant="primary" :href="route('orders.manual.create')"><x-icon name="plus" :size="16" /> New order</x-button>
-                @else
-                    @can('create', App\Models\Lead::class)
-                        <x-button variant="secondary" :href="route('leads.create')"><x-icon name="plus" :size="16" /> Lead</x-button>
-                    @endcan
-                    @can('create', App\Models\Opportunity::class)
-                        <x-button variant="secondary" :href="route('opportunities.create')"><x-icon name="plus" :size="16" /> Deal</x-button>
-                    @endcan
-                    @can('create', App\Models\CrmCase::class)
-                        <x-button variant="secondary" :href="route('cases.create')"><x-icon name="plus" :size="16" /> Case</x-button>
-                    @endcan
-                @endif
-            </div>
+            @if ($isRelataShop)
+                <div class="hidden items-center gap-1.5 xl:flex">
+                    <x-button variant="primary" class="btn-new-order" :href="route('orders.manual.create')"><x-icon name="plus" :size="16" /> New order</x-button>
+                </div>
+            @endif
 
             <div class="flex items-center gap-2">
                 <button
@@ -137,12 +108,6 @@
                         <a href="{{ route('gdpr.index') }}" class="block px-3 py-2 text-text no-underline hover:bg-surface" title="Export or anonymise personal data for privacy requests">Privacy and my data</a>
                         <p class="border-b border-border px-3 pb-2 text-xs text-muted">Export or anonymise personal data held about you or your customers.</p>
                         <a href="{{ route('mfa.edit') }}" class="block px-3 py-2 text-text no-underline hover:bg-surface">MFA</a>
-                        @unless ($isRelataShop)
-                            <a href="{{ route('api-tokens.index') }}" class="block px-3 py-2 text-text no-underline hover:bg-surface">API tokens</a>
-                            @can('permission', 'leads.create')
-                                <a href="{{ route('imports.index') }}" class="block px-3 py-2 text-text no-underline hover:bg-surface">Import / Export</a>
-                            @endcan
-                        @endunless
                         <form method="post" action="{{ route('logout') }}" class="border-t border-border">
                             @csrf
                             <button type="submit" class="w-full px-3 py-2 text-left text-error hover:bg-surface">Sign out</button>

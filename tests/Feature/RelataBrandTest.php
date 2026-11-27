@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\RoleSlug;
+use App\Models\Company;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RolePermissionSeeder;
 
 beforeEach(function () {
@@ -18,12 +20,13 @@ test('login shows the Relata lockup and tagline above the form', function () {
 });
 
 test('the signed-in header links the Relata mark home', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $user = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
 
     $this->actingAs($user)
-        ->get(route('welcome'))
+        ->get(route('today'))
         ->assertOk()
         ->assertSee('relata-header-link', false)
-        ->assertSee(route('welcome'), false)
         ->assertSee('aria-label="Relata"', false);
 });

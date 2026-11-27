@@ -183,14 +183,7 @@ class UserController extends Controller
                 ->get();
         }
 
-        // Platform admin: exclude legacy CRM roles from new assignments (RL-ROL-010).
-        $legacy = collect(RoleSlug::cases())
-            ->filter(fn (RoleSlug $slug) => $slug->isLegacyCrmRole())
-            ->map->value
-            ->all();
-
         return Role::query()
-            ->whereNotIn('slug', $legacy)
             ->orderBy('name')
             ->get();
     }

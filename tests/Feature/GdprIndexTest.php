@@ -18,8 +18,8 @@ test('system administrator can open gdpr privacy tools', function () {
         ->assertSee('Anonymize personal data');
 });
 
-test('sales representative cannot open gdpr privacy tools', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+test('users outside a shop cannot open gdpr privacy tools', function () {
+    $user = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create();
 
     $this->actingAs($user)
         ->get(route('gdpr.index'))

@@ -12,7 +12,7 @@ class DemoUserSeeder extends Seeder
 {
     public function run(): void
     {
-        // RL-ROL-011: demo CRM accounts must never land in production seeds.
+        // Demo accounts must never land in production seeds.
         if (app()->environment('production')) {
             return;
         }
@@ -21,18 +21,8 @@ class DemoUserSeeder extends Seeder
         $history = app(PasswordHistoryService::class);
 
         $users = [
-            ['email' => 'admin@crm.test', 'name' => 'Platform Administrator', 'slug' => RoleSlug::SystemAdministrator],
+            ['email' => 'admin@relata.test', 'name' => 'Platform Administrator', 'slug' => RoleSlug::SystemAdministrator],
         ];
-
-        // Legacy CRM demo users only in local development.
-        if (app()->environment('local')) {
-            $users = array_merge($users, [
-                ['email' => 'sales.manager@crm.test', 'name' => 'Sales Manager', 'slug' => RoleSlug::SalesManager],
-                ['email' => 'sales.rep@crm.test', 'name' => 'Sales Representative', 'slug' => RoleSlug::SalesRepresentative],
-                ['email' => 'service.rep@crm.test', 'name' => 'Service Representative', 'slug' => RoleSlug::ServiceRepresentative],
-                ['email' => 'readonly@crm.test', 'name' => 'Read-Only User', 'slug' => RoleSlug::ReadOnlyUser],
-            ]);
-        }
 
         foreach ($users as $row) {
             $role = Role::query()->where('slug', $row['slug']->value)->firstOrFail();

@@ -74,8 +74,9 @@ class PaymentController extends Controller
         $this->authorizePaymentDesk($user);
 
         $orders = $this->visibleOrders($user)
-            ->where('payment_status', '!=', 'paid')
             ->where('status', '!=', PrintOrderStatus::Cancelled->value)
+            ->whereNotNull('quoted_amount')
+            ->whereColumn('quoted_amount', '>', 'amount_paid')
             ->with(['customer', 'branch'])
             ->latest()
             ->when($request->filled('q'), function (Builder $query) use ($request): void {

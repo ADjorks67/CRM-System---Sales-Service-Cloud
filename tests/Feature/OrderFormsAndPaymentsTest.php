@@ -47,7 +47,7 @@ test('public order requires core fields', function (): void {
     $this->from(route('public.orders.create', $shop->slug))
         ->post(route('public.orders.store', $shop->slug), [])
         ->assertRedirect()
-        ->assertSessionHasErrors(['name', 'phone', 'job_type', 'quantity', 'consent']);
+        ->assertSessionHasErrors(['name', 'phone', 'job_type', 'consent']);
 });
 
 test('public order stores specifications email fulfillment and artwork', function (): void {
@@ -62,14 +62,16 @@ test('public order stores specifications email fulfillment and artwork', functio
         'job_type' => 'flyers',
         'quantity' => 200,
         'specifications' => [
-            'size' => 'A5',
-            'paper_type' => 'Gloss 150gsm',
+            'size' => 'a5',
+            'paper_type' => 'glossy',
             'color' => 'full_colour',
             'sides' => 'double',
             'finishing' => 'trim',
+            'has_artwork' => 'yes',
         ],
         'instructions' => 'Keep bleed',
         'fulfillment_preference' => 'delivery',
+        'delivery_address' => '12 Market Road',
         'consent' => '1',
         'files' => [$pdf],
     ]);
@@ -80,7 +82,7 @@ test('public order stores specifications email fulfillment and artwork', functio
 
     expect($order)->not->toBeNull()
         ->and($order->fulfillment_preference)->toBe('delivery')
-        ->and($order->specifications['size'] ?? null)->toBe('A5')
+        ->and($order->specifications['size'] ?? null)->toBe('a5')
         ->and($order->specifications['color'] ?? null)->toBe('full_colour')
         ->and($customer?->email)->toBe('ama@example.com')
         ->and($file)->not->toBeNull()
@@ -105,7 +107,7 @@ test('public order rejects oversized artwork', function (): void {
             'job_type' => 'banner',
             'quantity' => 1,
             'consent' => '1',
-            'files' => [UploadedFile::fake()->create('huge.pdf', 21000, 'application/pdf')],
+            'files' => [UploadedFile::fake()->create('huge.pdf', 110000, 'application/pdf')],
         ])
         ->assertRedirect()
         ->assertSessionHasErrors(['files.0']);
@@ -198,9 +200,11 @@ test('staff can update order details and upload artwork', function (): void {
             'job_type' => 'business_cards',
             'quantity' => 500,
             'specifications' => [
-                'paper_type' => '350gsm',
+                'size' => 'business_card',
+                'paper_type' => 'cardstock',
                 'color' => 'full_colour',
                 'sides' => 'double',
+                'has_artwork' => 'no',
             ],
             'instructions' => 'Matte finish',
             'fulfillment_preference' => 'collect',
@@ -215,13 +219,15 @@ test('staff can update order details and upload artwork', function (): void {
 
     expect($order->job_type)->toBe('business_cards')
         ->and((int) $order->quantity)->toBe(500)
-        ->and($order->specifications['paper_type'] ?? null)->toBe('350gsm')
-        ->and($customer?->email)->toBe('client@example.com')
-        ->and($customer?->name)->toBe('Updated Client');
+        ->and($order->specifications['paper_type'] ?? null)->toBe('cardstock')
+        ->and($customer?->email)->not->toBe('client@example.com')
+        ->and($customer?->name)->not->toBe('Updated Client');
 
     $this->actingAs($staff)
         ->post(route('orders.files.store', $order), [
             'files' => [UploadedFile::fake()->create('cards.pdf', 80, 'application/pdf')],
+            'share_with_customer' => '0',
+            'customer_label' => 'finished_work',
         ])
         ->assertRedirect();
 

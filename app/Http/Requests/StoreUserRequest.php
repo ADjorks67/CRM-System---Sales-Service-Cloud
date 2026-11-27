@@ -59,13 +59,6 @@ class StoreUserRequest extends FormRequest
                     );
                 }
             }
-
-            if ($actor?->isPlatformAdmin()) {
-                $slug = RoleSlug::tryFrom((string) $role->slug);
-                if ($slug?->isLegacyCrmRole()) {
-                    $validator->errors()->add('role_id', 'Legacy CRM roles are no longer assignable.');
-                }
-            }
         });
     }
 }

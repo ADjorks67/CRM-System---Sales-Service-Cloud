@@ -205,6 +205,6 @@ test('branch manager cannot view another branch customer profile', function (): 
         'branch_id' => $branchB->id,
     ]);
 
-    $this->actingAs($manager)->get(route('customers.show', $order->customer))->assertNotFound();
+    $this->actingAs($manager)->get(route('customers.show', $order->customer_id))->assertNotFound();
     $this->actingAs($manager)->get(route('quotations.index'))->assertForbidden();
 });

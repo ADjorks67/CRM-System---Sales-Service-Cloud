@@ -7,6 +7,7 @@ use App\Http\Requests\Public\StorePublicOrderRequest;
 use App\Models\Company;
 use App\Models\PriceListItem;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\JobTypes\JobTypeCatalog;
 use App\Services\Orders\PublicOrderService;
 use App\Services\Pricing\PriceEstimateService;
 use App\Services\Slots\SlotAvailabilityService;
@@ -32,6 +33,8 @@ class PublicOrderController extends Controller
             ->where('is_active', true)
             ->get(['job_type', 'label', 'unit_price']);
 
+        $catalog = app(JobTypeCatalog::class);
+
         return view('public.orders.create', [
             'shop' => $company,
             'branch' => $company->primaryBranch(),
@@ -39,6 +42,10 @@ class PublicOrderController extends Controller
             'shopContact' => $company->phone
                 ?: (($company->settings['momo_number'] ?? null) ?: null),
             'priceList' => $priceList,
+            'jobTypes' => $catalog->activeTypesForTenant((int) $company->id),
+            'jobTypeFields' => $catalog->activeTypesForTenant((int) $company->id)
+                ->mapWithKeys(fn ($type) => [$type->key => $catalog->fields($type)])
+                ->all(),
         ]);
     }
 
@@ -60,14 +67,27 @@ class PublicOrderController extends Controller
 
         abort_if($company->orders_paused, 403, 'This shop is not accepting online orders right now.');
 
-        $order = $orders->submit(
-            $company,
-            [
-                ...$request->safe()->except(['files', 'consent', 'website']),
-                'consent_text' => 'I agree that this shop may process my order details and files to fulfil my print job.',
-            ],
-            $request->file('files', []) ?? [],
-        );
+        $payload = [
+            ...$request->safe()->except(['files', 'consent', 'website', 'specifications']),
+            'specifications' => $request->cleanedSpecifications(),
+            'spec_files' => $request->file('spec_files', []) ?? [],
+            'consent_text' => 'I agree that this shop may process my order details and files to fulfil my print job.',
+        ];
+
+        // Pickup, fulfilment and quantity only apply when the job type uses them.
+        $type = $request->resolvedJobType();
+        if ($type !== null) {
+            if (! $type->uses_pickup) {
+                $payload['fulfillment_preference'] = 'collect';
+                $payload['requested_deadline_at'] = null;
+            }
+
+            if (! $type->uses_quantity) {
+                $payload['quantity'] = 1;
+            }
+        }
+
+        $order = $orders->submit($company, $payload, $request->file('files', []) ?? []);
 
         return redirect()
             ->route('public.orders.confirmation', [

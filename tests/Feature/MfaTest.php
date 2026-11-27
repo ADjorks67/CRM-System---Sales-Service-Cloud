@@ -20,7 +20,7 @@ beforeEach(function () {
 test('mfa enabled user is challenged after password login', function () {
     Notification::fake();
 
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'mfa@example.com',
         'password' => 'Password1!',
         'mfa_enabled' => true,
@@ -38,7 +38,7 @@ test('mfa enabled user is challenged after password login', function () {
 test('valid otp completes login', function () {
     Notification::fake();
 
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'mfa2@example.com',
         'password' => 'Password1!',
         'mfa_enabled' => true,
@@ -63,7 +63,7 @@ test('valid otp completes login', function () {
 });
 
 test('user can enable mfa and receive backup codes', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
 
     $response = $this->actingAs($user)
         ->post(route('mfa.enable'))
@@ -75,7 +75,7 @@ test('user can enable mfa and receive backup codes', function () {
 
 test('admin can disable mfa for a locked out user', function () {
     $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'mfa_enabled' => true,
     ]);
 
@@ -87,7 +87,7 @@ test('admin can disable mfa for a locked out user', function () {
 });
 
 test('backup code can complete mfa challenge once', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'mfa_enabled' => true,
     ]);
 

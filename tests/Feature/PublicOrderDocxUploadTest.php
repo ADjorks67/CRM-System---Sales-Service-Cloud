@@ -7,7 +7,6 @@ use App\Services\Entitlements\EntitlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use ZipArchive;
 
 uses(RefreshDatabase::class);
 
@@ -46,6 +45,13 @@ test('public order accepts a small docx artwork upload', function (): void {
         'phone' => '0247778899',
         'job_type' => 'document_printing',
         'quantity' => 1,
+        'specifications' => [
+            'pages' => 12,
+            'copies' => 1,
+            'size' => 'a4',
+            'color' => 'full_colour',
+            'sides' => 'double',
+        ],
         'consent' => '1',
         'files' => [makeTinyDocxUpload('Npuntu_Technologies_Progress_Report.docx')],
     ])->assertRedirect();

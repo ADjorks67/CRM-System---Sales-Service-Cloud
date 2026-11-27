@@ -9,17 +9,7 @@
         <div>
             <label class="form-label" for="job_type">Job type <span class="req">*</span></label>
             <select id="job_type" name="job_type" required class="crm-input">
-                @foreach ([
-                    'document_printing' => 'Document printing',
-                    'photocopy' => 'Photocopying',
-                    'business_cards' => 'Business cards',
-                    'flyers' => 'Flyers',
-                    'banner' => 'Banner or poster',
-                    'tshirt' => 'T-shirt printing',
-                    'invitations' => 'Invitations',
-                    'design' => 'Graphic design',
-                    'other' => 'Other',
-                ] as $value => $label)
+                @foreach ($jobTypes as $value => $label)
                     <option value="{{ $value }}" @selected(old('job_type') === $value)>{{ $label }}</option>
                 @endforeach
             </select>

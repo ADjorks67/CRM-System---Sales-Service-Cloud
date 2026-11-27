@@ -20,14 +20,13 @@
     <div class="grid gap-6 lg:grid-cols-2">
         <section class="rounded border border-border bg-card p-4" aria-labelledby="gdpr-export-heading">
             <h2 id="gdpr-export-heading" class="text-lg font-semibold">Export personal data</h2>
-            <p class="mt-1 text-sm text-muted">Download a JSON file for the selected Contact, Lead, or User.</p>
+            <p class="mt-1 text-sm text-muted">Download a JSON file for the selected Customer or User.</p>
             <form method="post" action="{{ route('gdpr.export') }}" class="mt-4 space-y-3">
                 @csrf
                 <div>
                     <label for="export_subject_type" class="block text-sm font-medium">Subject type</label>
                     <select id="export_subject_type" name="subject_type" required class="mt-1 w-full rounded border border-border px-3 py-2 text-sm">
-                        <option value="contact" @selected(old('subject_type') === 'contact')>Contact</option>
-                        <option value="lead" @selected(old('subject_type') === 'lead')>Lead</option>
+                        <option value="customer" @selected(old('subject_type') === 'customer')>Customer</option>
                         <option value="user" @selected(old('subject_type') === 'user')>User</option>
                     </select>
                 </div>
@@ -49,8 +48,7 @@
                 <div>
                     <label for="erase_subject_type" class="block text-sm font-medium">Subject type</label>
                     <select id="erase_subject_type" name="subject_type" required class="mt-1 w-full rounded border border-border px-3 py-2 text-sm">
-                        <option value="contact">Contact</option>
-                        <option value="lead">Lead</option>
+                        <option value="customer">Customer</option>
                         <option value="user">User</option>
                     </select>
                 </div>

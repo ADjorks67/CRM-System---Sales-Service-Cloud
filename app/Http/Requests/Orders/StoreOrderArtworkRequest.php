@@ -4,6 +4,7 @@ namespace App\Http\Requests\Orders;
 
 use App\Models\PrintOrder;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreOrderArtworkRequest extends FormRequest
 {
@@ -22,6 +23,8 @@ class StoreOrderArtworkRequest extends FormRequest
     {
         return [
             'files' => ['required', 'array', 'min:1', 'max:10'],
+            'share_with_customer' => ['required', 'boolean'],
+            'customer_label' => ['required', 'string', Rule::in(['finished_work', 'proof', 'receipt', 'other'])],
             'files.*' => [
                 'file',
                 'max:102400', // 100 MB

@@ -61,6 +61,15 @@ class PublicOrderService
                     'email' => $data['email'] ?? $customer->email,
                 ])->save();
 
+                $specifications = $data['specifications'] ?? null;
+                $specFiles = $data['spec_files'] ?? [];
+
+                if (filled($data['delivery_address'] ?? null)) {
+                    $specifications = array_merge($specifications ?? [], [
+                        'delivery_address' => $data['delivery_address'],
+                    ]);
+                }
+
                 $order = PrintOrder::query()->create([
                     'tenant_id' => $shop->id,
                     'branch_id' => $branch->id,
@@ -70,7 +79,7 @@ class PublicOrderService
                     'status' => PrintOrderStatus::NewRequest,
                     'job_type' => $data['job_type'],
                     'quantity' => (int) ($data['quantity'] ?? 1),
-                    'specifications' => $data['specifications'] ?? null,
+                    'specifications' => $specifications,
                     'instructions' => $data['instructions'] ?? null,
                     'fulfillment_preference' => $data['fulfillment_preference'] ?? 'collect',
                     'requested_deadline_at' => $data['requested_deadline_at'] ?? null,
@@ -79,6 +88,36 @@ class PublicOrderService
                     'consent_at' => now(),
                     'consent_text' => $data['consent_text'] ?? 'Customer consented to order processing.',
                 ]);
+
+                // Field-level file uploads become part of the agreed details.
+                $specFileNames = [];
+                foreach ($specFiles as $fieldKey => $upload) {
+                    if (! $upload instanceof UploadedFile) {
+                        continue;
+                    }
+
+                    $stored = $this->artwork->attachOne($shop, $order, $upload, 'customer');
+                    $specFileNames[(string) $fieldKey] = $stored->original_name;
+                }
+
+                if ($specFileNames !== []) {
+                    $specifications = array_merge($specifications ?? [], $specFileNames);
+                    $order->forceFill(['specifications' => $specifications])->save();
+                }
+
+                // Snapshot the customer's original submission; staff edits never touch it.
+                $order->forceFill([
+                    'original_request' => [
+                        'job_type' => $data['job_type'],
+                        'quantity' => (int) ($data['quantity'] ?? 1),
+                        'specifications' => $specifications,
+                        'instructions' => $data['instructions'] ?? null,
+                        'fulfillment_preference' => $data['fulfillment_preference'] ?? 'collect',
+                        'requested_deadline_at' => $data['requested_deadline_at'] ?? null,
+                        'delivery_address' => $data['delivery_address'] ?? null,
+                        'source' => 'public',
+                    ],
+                ])->save();
 
                 OrderStatusHistory::query()->create([
                     'tenant_id' => $shop->id,

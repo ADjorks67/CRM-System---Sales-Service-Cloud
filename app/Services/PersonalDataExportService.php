@@ -2,9 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Contact;
+use App\Models\Customer;
 use App\Models\GdprAudit;
-use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -12,7 +11,7 @@ use InvalidArgumentException;
 class PersonalDataExportService
 {
     /**
-     * Build a portable JSON payload for a data subject [NFR-SEC-005].
+     * Build a portable JSON payload for a data subject.
      *
      * @return array{subject_type: string, subject_id: int, exported_at: string, data: array<string, mixed>}
      */
@@ -21,8 +20,7 @@ class PersonalDataExportService
         $subject = $this->resolve($subjectType, $subjectId);
 
         $data = match ($subjectType) {
-            'contact' => $this->contactPayload($subject),
-            'lead' => $this->leadPayload($subject),
+            'customer' => $this->customerPayload($subject),
             'user' => $this->userPayload($subject),
             default => throw new InvalidArgumentException("Unsupported subject type [{$subjectType}]."),
         };
@@ -46,60 +44,16 @@ class PersonalDataExportService
     /**
      * @return array<string, mixed>
      */
-    private function contactPayload(Contact $contact): array
+    private function customerPayload(Customer $customer): array
     {
-        return $contact->only([
+        return $customer->only([
             'id',
-            'account_id',
-            'salutation',
-            'first_name',
-            'middle_name',
-            'last_name',
-            'title',
-            'department',
+            'tenant_id',
+            'name',
             'phone',
-            'mobile',
-            'home_phone',
-            'other_phone',
+            'phone_normalized',
             'email',
-            'fax',
-            'mailing_street',
-            'mailing_city',
-            'mailing_state',
-            'mailing_postal_code',
-            'mailing_country',
-            'birthdate',
-            'description',
-            'owner_id',
-            'created_at',
-            'updated_at',
-        ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function leadPayload(Lead $lead): array
-    {
-        return $lead->only([
-            'id',
-            'salutation',
-            'first_name',
-            'last_name',
-            'company',
-            'title',
-            'email',
-            'phone',
-            'mobile',
-            'status',
-            'street',
-            'city',
-            'state',
-            'postal_code',
-            'country',
-            'description',
-            'owner_id',
-            'is_converted',
+            'notes',
             'created_at',
             'updated_at',
         ]);
@@ -125,8 +79,7 @@ class PersonalDataExportService
     private function resolve(string $subjectType, int $subjectId): Model
     {
         return match ($subjectType) {
-            'contact' => Contact::query()->findOrFail($subjectId),
-            'lead' => Lead::query()->findOrFail($subjectId),
+            'customer' => Customer::query()->findOrFail($subjectId),
             'user' => User::query()->findOrFail($subjectId),
             default => throw new InvalidArgumentException("Unsupported subject type [{$subjectType}]."),
         };

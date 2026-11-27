@@ -18,7 +18,7 @@ class GdprSubjectRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'subject_type' => ['required', 'string', Rule::in(['contact', 'lead', 'user'])],
+            'subject_type' => ['required', 'string', Rule::in(['customer', 'user'])],
             'subject_id' => ['required', 'integer', 'min:1'],
         ];
     }

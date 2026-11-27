@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PrintOrderStatus;
+use App\Enums\RoleSlug;
 use App\Models\Company;
 use App\Models\PrintOrder;
 use App\Models\User;
@@ -33,7 +34,7 @@ test('today dashboard renders for authenticated shop user', function (): void {
 test('today poll is tenant scoped', function (): void {
     $shopA = Company::factory()->create();
     $shopB = Company::factory()->create();
-    $user = User::factory()->create(['company_id' => $shopA->id]);
+    $user = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shopA->id]);
 
     PrintOrder::factory()->create(['tenant_id' => $shopA->id, 'reference' => 'RL-AAAA']);
     PrintOrder::factory()->create(['tenant_id' => $shopB->id, 'reference' => 'RL-BBBB']);

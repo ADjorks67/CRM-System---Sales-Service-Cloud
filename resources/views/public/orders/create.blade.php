@@ -66,135 +66,62 @@
                 </div>
             </section>
 
+            @php
+                $selectedJobType = old('job_type', $jobTypes->first()?->key);
+                $selectedJobTypeModel = $jobTypes->firstWhere('key', $selectedJobType);
+            @endphp
+
             <section class="form-section">
                 <header class="form-section__header">
-                    <h2>Printing job details</h2>
-                    <p>Describe the work so the shop can quote accurately.</p>
+                    <h2>What do you need?</h2>
+                    <p>Choose the job type — we only ask the relevant questions.</p>
                 </header>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="sm:col-span-2">
                         <label class="form-label" for="job_type">Job type <span class="req">*</span></label>
-                        <select id="job_type" name="job_type" required class="crm-input" data-other-trigger="job_type_other_wrap">
-                            @foreach ([
-                                'document_printing' => 'Document printing (A4 / A3 pages)',
-                                'photocopy' => 'Photocopying',
-                                'business_cards' => 'Business cards',
-                                'flyers' => 'Flyers',
-                                'banner' => 'Banner or poster',
-                                'tshirt' => 'T-shirt printing',
-                                'invitations' => 'Invitations',
-                                'design' => 'Graphic design help',
-                                'other' => 'Something else',
-                            ] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('job_type', 'document_printing') === $value)>{{ $label }}</option>
+                        <select id="job_type" name="job_type" required class="crm-input">
+                            @foreach ($jobTypes as $jt)
+                                <option value="{{ $jt->key }}" @selected($selectedJobType === $jt->key)>{{ $jt->name }}</option>
                             @endforeach
                         </select>
                         @error('job_type')<p class="form-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="sm:col-span-2 {{ old('job_type') === 'other' ? '' : 'hidden' }}" id="job_type_other_wrap" data-other-wrap>
-                        <label class="form-label" for="job_type_other">What do you need printed? <span class="req">*</span></label>
-                        <input id="job_type_other" name="job_type_other" value="{{ old('job_type_other', old('specifications.job_type_other')) }}" class="crm-input" placeholder="e.g. Menu cards, stickers, certificate printing" maxlength="200">
-                        <p class="form-help">Tell the shop what you want if it is not in the list.</p>
-                        @error('job_type_other')<p class="form-error">{{ $message }}</p>@enderror
-                    </div>
+                    @foreach ($jobTypes as $jt)
+                        @php($isActiveType = $selectedJobType === $jt->key)
+                        <div class="{{ $isActiveType ? '' : 'hidden' }} sm:col-span-2" data-job-panel="{{ $jt->key }}" data-uses-quantity="{{ $jt->uses_quantity ? '1' : '0' }}" data-uses-pickup="{{ $jt->uses_pickup ? '1' : '0' }}">
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <x-job-fields
+                                    :fields="$jobTypeFields[$jt->key] ?? []"
+                                    :values="old('specifications', [])"
+                                    :idPrefix="'pub_'.$jt->key"
+                                    :disabled="! $isActiveType"
+                                />
+                            </div>
+                        </div>
+                    @endforeach
 
-                    <div>
+                    <div class="{{ $selectedJobTypeModel?->uses_quantity ? '' : 'hidden' }}" data-qty-block>
                         <label class="form-label" for="quantity">Quantity <span class="req">*</span></label>
-                        <input id="quantity" type="number" min="1" max="100000" name="quantity" value="{{ old('quantity', 1) }}" required class="crm-input">
+                        <input id="quantity" type="number" min="1" max="100000" name="quantity" value="{{ old('quantity', 1) }}" class="crm-input" {{ $selectedJobTypeModel?->uses_quantity ? 'required' : 'disabled' }}>
                         @error('quantity')<p class="form-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div>
+                    <div class="{{ $selectedJobTypeModel?->uses_pickup ? '' : 'hidden' }}" data-pickup-block>
                         <label class="form-label" for="fulfillment_preference">Collection or delivery</label>
-                        <select id="fulfillment_preference" name="fulfillment_preference" class="crm-input" data-other-trigger="delivery_address_wrap" data-other-value="delivery">
+                        <select id="fulfillment_preference" name="fulfillment_preference" class="crm-input" data-other-trigger="delivery_address_wrap" data-other-value="delivery" {{ $selectedJobTypeModel?->uses_pickup ? '' : 'disabled' }}>
                             <option value="collect" @selected(old('fulfillment_preference', 'collect') === 'collect')>I will collect</option>
                             <option value="delivery" @selected(old('fulfillment_preference') === 'delivery')>Delivery (if the shop offers it)</option>
                         </select>
                         @error('fulfillment_preference')<p class="form-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="sm:col-span-2 {{ old('fulfillment_preference') === 'delivery' ? '' : 'hidden' }}" id="delivery_address_wrap" data-other-wrap>
+                    <div class="sm:col-span-2 {{ $selectedJobTypeModel?->uses_pickup && old('fulfillment_preference') === 'delivery' ? '' : 'hidden' }}" id="delivery_address_wrap" data-other-wrap data-pickup-block>
                         <label class="form-label" for="delivery_address">Delivery address <span class="req">*</span></label>
-                        <textarea id="delivery_address" name="delivery_address" rows="3" class="crm-input min-h-[5rem] py-2" placeholder="Street, landmark, area, city" maxlength="500">{{ old('delivery_address', old('specifications.delivery_address')) }}</textarea>
+                        <textarea id="delivery_address" name="delivery_address" rows="3" class="crm-input min-h-[5rem] py-2" placeholder="Street, landmark, area, city" maxlength="500" {{ $selectedJobTypeModel?->uses_pickup ? '' : 'disabled' }}>{{ old('delivery_address') }}</textarea>
                         <p class="form-help">The shop will confirm whether they can deliver here and any delivery fee.</p>
                         @error('delivery_address')<p class="form-error">{{ $message }}</p>@enderror
-                    </div>
-
-                    <div data-spec-field="size">
-                        <label class="form-label" for="spec_size">Size / dimensions</label>
-                        <select id="spec_size" name="specifications[size]" class="crm-input" data-other-trigger="spec_size_other_wrap">
-                            <option value="">Not sure yet</option>
-                            @foreach (\App\Support\RelataLabels::sizes() as $value => $label)
-                                @continue(in_array($value, ['not_sure'], true))
-                                <option value="{{ $value }}" @selected(old('specifications.size') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <div class="mt-2 {{ in_array(old('specifications.size'), ['other', 'custom'], true) ? '' : 'hidden' }}" id="spec_size_other_wrap" data-other-wrap data-other-values="other,custom">
-                            <label class="form-label" for="spec_size_other">Describe the size</label>
-                            <input id="spec_size_other" name="specifications[size_other]" value="{{ old('specifications.size_other') }}" class="crm-input" placeholder="e.g. 3 × 2 ft, 10cm round">
-                        </div>
-                    </div>
-
-                    <div data-spec-field="paper_type">
-                        <label class="form-label" for="spec_paper">Paper / material</label>
-                        <select id="spec_paper" name="specifications[paper_type]" class="crm-input" data-other-trigger="spec_paper_other_wrap">
-                            <option value="">Not sure yet</option>
-                            @foreach (\App\Support\RelataLabels::materials() as $value => $label)
-                                @continue($value === 'not_sure')
-                                <option value="{{ $value }}" @selected(old('specifications.paper_type') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <div class="mt-2 {{ old('specifications.paper_type') === 'other' ? '' : 'hidden' }}" id="spec_paper_other_wrap" data-other-wrap>
-                            <label class="form-label" for="spec_paper_other">Describe the material</label>
-                            <input id="spec_paper_other" name="specifications[paper_type_other]" value="{{ old('specifications.paper_type_other') }}" class="crm-input" placeholder="e.g. 300gsm ivory card">
-                        </div>
-                    </div>
-
-                    <div data-spec-field="color">
-                        <label class="form-label" for="spec_color">Colour</label>
-                        <select id="spec_color" name="specifications[color]" class="crm-input" data-other-trigger="spec_color_other_wrap">
-                            <option value="">Not sure yet</option>
-                            @foreach (\App\Support\RelataLabels::colours() as $value => $label)
-                                @continue($value === 'not_sure')
-                                <option value="{{ $value }}" @selected(old('specifications.color') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <div class="mt-2 {{ old('specifications.color') === 'other' ? '' : 'hidden' }}" id="spec_color_other_wrap" data-other-wrap>
-                            <label class="form-label" for="spec_color_other">Describe the colour</label>
-                            <input id="spec_color_other" name="specifications[color_other]" value="{{ old('specifications.color_other') }}" class="crm-input" placeholder="e.g. Gold foil on cream">
-                        </div>
-                    </div>
-
-                    <div data-spec-field="sides">
-                        <label class="form-label" for="spec_sides">Sides</label>
-                        <select id="spec_sides" name="specifications[sides]" class="crm-input" data-other-trigger="spec_sides_other_wrap">
-                            <option value="">Not sure yet</option>
-                            @foreach (\App\Support\RelataLabels::sides() as $value => $label)
-                                @continue($value === 'not_sure')
-                                <option value="{{ $value }}" @selected(old('specifications.sides') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <div class="mt-2 {{ old('specifications.sides') === 'other' ? '' : 'hidden' }}" id="spec_sides_other_wrap" data-other-wrap>
-                            <label class="form-label" for="spec_sides_other">Describe the sides</label>
-                            <input id="spec_sides_other" name="specifications[sides_other]" value="{{ old('specifications.sides_other') }}" class="crm-input" placeholder="e.g. Colour one side, black and white on the back">
-                        </div>
-                    </div>
-
-                    <div class="sm:col-span-2" data-spec-field="finishing">
-                        <label class="form-label" for="spec_finishing">Finishing</label>
-                        <select id="spec_finishing" name="specifications[finishing]" class="crm-input" data-other-trigger="spec_finishing_other_wrap">
-                            <option value="">Not sure yet</option>
-                            @foreach (\App\Support\RelataLabels::finishing() as $value => $label)
-                                @continue($value === 'not_sure')
-                                <option value="{{ $value }}" @selected(old('specifications.finishing') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <div class="mt-2 {{ old('specifications.finishing') === 'other' ? '' : 'hidden' }}" id="spec_finishing_other_wrap" data-other-wrap>
-                            <label class="form-label" for="spec_finishing_other">Describe the finishing</label>
-                            <input id="spec_finishing_other" name="specifications[finishing_other]" value="{{ old('specifications.finishing_other') }}" class="crm-input" placeholder="e.g. eyelet corners, spiral bind">
-                        </div>
                     </div>
 
                     <div class="sm:col-span-2">
@@ -203,7 +130,8 @@
                         @error('instructions')<p class="form-error">{{ $message }}</p>@enderror
                     </div>
 
-                    <div class="sm:col-span-2" data-slot-picker>
+                    <div class="sm:col-span-2" data-slot-picker data-pickup-block>
+                        <div class="{{ $selectedJobTypeModel?->uses_pickup ? '' : 'hidden' }}" data-pickup-inner>
                         <label class="form-label" for="slot-picker-toggle">Requested pickup day &amp; time</label>
                         <input type="hidden" id="requested_deadline_at" name="requested_deadline_at" value="{{ old('requested_deadline_at') }}">
                         <button
@@ -252,6 +180,7 @@
                             The shop still confirms the final pickup time.
                         </p>
                         @error('requested_deadline_at')<p class="form-error">{{ $message }}</p>@enderror
+                        </div>
                     </div>
                 </div>
 
@@ -327,17 +256,12 @@
                 try { return JSON.parse(form.dataset.priceList || '[]'); } catch (e) { return []; }
             })();
 
-            const specVisibility = {
-                document_printing: ['size', 'paper_type', 'color', 'sides', 'finishing'],
-                photocopy: ['size', 'color', 'sides'],
-                business_cards: ['paper_type', 'color', 'sides', 'finishing'],
-                flyers: ['size', 'paper_type', 'color', 'sides', 'finishing'],
-                banner: ['size', 'finishing'],
-                tshirt: ['size', 'color'],
-                invitations: ['size', 'paper_type', 'color', 'finishing'],
-                design: [],
-                other: ['size', 'paper_type', 'color', 'sides', 'finishing'],
-            };
+            const OTHER_VALUES = ['other', 'custom'];
+            const quantityWrap = document.querySelector('[data-qty-block]');
+            const pickupBlocks = document.querySelectorAll('[data-pickup-block], [data-pickup-inner]');
+            const fulfillment = document.getElementById('fulfillment_preference');
+            const deliveryAddress = document.getElementById('delivery_address');
+            const requestedDeadline = document.getElementById('requested_deadline_at');
 
             function formatBytes(bytes) {
                 if (bytes < 1024) return bytes + ' B';
@@ -403,22 +327,102 @@
                 const show = values.includes(select.value);
                 wrap.classList.toggle('hidden', !show);
                 wrap.querySelectorAll('input, textarea').forEach((field) => {
-                    if (show && (wrapId === 'job_type_other_wrap' || wrapId === 'delivery_address_wrap')) {
-                        field.required = true;
-                    } else {
-                        field.required = false;
-                        if (!show) field.value = field.value; // keep typed text if they switch back later
-                    }
+                    field.disabled = !show;
+                    field.required = show && (wrapId === 'delivery_address_wrap');
                 });
             }
 
-            function updateSpecs() {
-                const visible = new Set(specVisibility[jobType.value] || []);
-                document.querySelectorAll('[data-spec-field]').forEach((el) => {
-                    const key = el.getAttribute('data-spec-field');
-                    el.classList.toggle('hidden', visible.size > 0 && !visible.has(key));
+            function activePanel() {
+                return document.querySelector('[data-job-panel="' + jobType.value + '"]');
+            }
+
+            function panelFieldValue(panel, key) {
+                const wrap = panel.querySelector('[data-jf-field="' + key + '"]');
+                if (!wrap) return null;
+                const checks = wrap.querySelectorAll('input[type="checkbox"]');
+                if (checks.length) {
+                    return Array.from(checks).filter((c) => c.checked).map((c) => c.value);
+                }
+                const el = wrap.querySelector('select, input, textarea');
+                return el ? el.value : null;
+            }
+
+            function syncShowIf(panel) {
+                panel.querySelectorAll('[data-show-if]').forEach((wrap) => {
+                    let rule;
+                    try { rule = JSON.parse(wrap.dataset.showIf); } catch (e) { return; }
+                    const actual = panelFieldValue(panel, rule.field);
+                    let show = true;
+                    if (Array.isArray(rule.in)) {
+                        show = Array.isArray(actual) ? rule.in.some((v) => actual.includes(v)) : rule.in.includes(actual);
+                    } else if (Object.prototype.hasOwnProperty.call(rule, 'equals')) {
+                        show = Array.isArray(actual) ? actual.includes(rule.equals) : actual === rule.equals;
+                    }
+                    wrap.classList.toggle('hidden', !show);
+                    wrap.querySelectorAll('input, select, textarea').forEach((el) => { el.disabled = !show; });
                 });
-                document.querySelectorAll('[data-other-trigger]').forEach((select) => syncOtherField(select));
+            }
+
+            function syncJobFieldExtras(panel) {
+                // "Other / custom" companion inputs for select and multi-select fields.
+                panel.querySelectorAll('select[data-jf-other]').forEach((select) => {
+                    const wrap = document.getElementById(select.dataset.jfOther);
+                    if (!wrap) return;
+                    const show = OTHER_VALUES.includes(select.value);
+                    wrap.classList.toggle('hidden', !show);
+                    wrap.querySelectorAll('input').forEach((el) => {
+                        el.disabled = !show;
+                        el.required = show;
+                    });
+                });
+
+                panel.querySelectorAll('[data-jf-field]').forEach((fieldWrap) => {
+                    const checks = fieldWrap.querySelectorAll('input[type="checkbox"]');
+                    if (!checks.length) return;
+                    const otherWrap = fieldWrap.parentElement.querySelector('[data-jf-other-wrap][data-other-values]');
+                    if (!otherWrap) return;
+                    const allowed = (otherWrap.dataset.otherValues || '').split(',').filter(Boolean);
+                    const show = Array.from(checks).some((c) => c.checked && allowed.includes(c.value));
+                    otherWrap.classList.toggle('hidden', !show);
+                    otherWrap.querySelectorAll('input').forEach((el) => {
+                        el.disabled = !show;
+                        el.required = show;
+                    });
+                });
+            }
+
+            function syncJobPanels() {
+                const panel = activePanel();
+                const usesQuantity = panel ? panel.dataset.usesQuantity === '1' : false;
+                const usesPickup = panel ? panel.dataset.usesPickup === '1' : false;
+
+                document.querySelectorAll('[data-job-panel]').forEach((el) => {
+                    const active = el === panel;
+                    el.classList.toggle('hidden', !active);
+                    el.querySelectorAll('input, select, textarea').forEach((field) => { field.disabled = !active; });
+                });
+
+                if (quantityWrap) {
+                    quantityWrap.classList.toggle('hidden', !usesQuantity);
+                    quantity.disabled = !usesQuantity;
+                    quantity.required = usesQuantity;
+                }
+
+                pickupBlocks.forEach((el) => {
+                    const isDeliveryWrap = el.id === 'delivery_address_wrap';
+                    const show = usesPickup && (! isDeliveryWrap || fulfillment.value === 'delivery');
+                    el.classList.toggle('hidden', !show);
+                    el.querySelectorAll('input, select, textarea').forEach((field) => {
+                        field.disabled = !usesPickup || (isDeliveryWrap && fulfillment.value !== 'delivery');
+                    });
+                });
+
+                if (panel) {
+                    syncShowIf(panel);
+                    syncJobFieldExtras(panel);
+                }
+
+                if (fulfillment && usesPickup) syncOtherField(fulfillment);
                 updateEstimate();
             }
 
@@ -457,12 +461,28 @@
             });
             dropzone.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
 
-            jobType.addEventListener('change', updateSpecs);
+            jobType.addEventListener('change', syncJobPanels);
             quantity.addEventListener('input', updateEstimate);
-            document.querySelectorAll('[data-other-trigger]').forEach((select) => {
-                select.addEventListener('change', () => syncOtherField(select));
+            form.addEventListener('change', (event) => {
+                const target = event.target;
+                if (target === jobType) return;
+                if (target.hasAttribute && target.hasAttribute('data-other-trigger')) {
+                    syncOtherField(target);
+                }
+                const panel = activePanel();
+                if (panel && panel.contains(target)) {
+                    syncShowIf(panel);
+                    syncJobFieldExtras(panel);
+                }
             });
-            updateSpecs();
+            form.addEventListener('input', (event) => {
+                const panel = activePanel();
+                const target = event.target;
+                if (panel && target && panel.contains(target) && target.matches('input, textarea, select')) {
+                    syncShowIf(panel);
+                }
+            });
+            syncJobPanels();
 
             form.addEventListener('submit', () => {
                 submit.disabled = true;

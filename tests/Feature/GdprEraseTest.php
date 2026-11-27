@@ -1,10 +1,9 @@
 <?php
 
 use App\Enums\RoleSlug;
-use App\Models\Account;
-use App\Models\Contact;
+use App\Models\Company;
+use App\Models\Customer;
 use App\Models\GdprAudit;
-use App\Models\Lead;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 
@@ -12,50 +11,29 @@ beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
 });
 
-test('admin can anonymize contact pii and retain the row', function () {
-    $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
-    $account = Account::factory()->create(['owner_id' => $admin->id]);
-    $contact = Contact::factory()->forAccount($account)->create([
+test('shop owner can anonymize customer pii and retain the row', function () {
+    $shop = Company::factory()->create();
+    $owner = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
+    $customer = Customer::factory()->create([
+        'tenant_id' => $shop->id,
         'email' => 'erase.me@example.test',
-        'first_name' => 'Erase',
-        'last_name' => 'Me',
+        'name' => 'Erase Me',
         'phone' => '555-0100',
     ]);
 
-    $this->actingAs($admin)
+    $this->actingAs($owner)
         ->post(route('gdpr.anonymize'), [
-            'subject_type' => 'contact',
-            'subject_id' => $contact->id,
+            'subject_type' => 'customer',
+            'subject_id' => $customer->id,
         ])
         ->assertRedirect(route('gdpr.index'));
 
-    $contact->refresh();
+    $customer->refresh();
 
-    expect($contact->first_name)->toBe('Anonymized')
-        ->and($contact->email)->toEndWith('@anonymized.invalid')
-        ->and($contact->phone)->toBeNull()
-        ->and(GdprAudit::query()->where('action', 'anonymize')->where('subject_id', $contact->id)->exists())->toBeTrue();
-});
-
-test('admin can anonymize lead pii', function () {
-    $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
-    $lead = Lead::factory()->ownedBy($admin)->create([
-        'email' => 'lead.erase@example.test',
-        'first_name' => 'Lead',
-        'last_name' => 'Erase',
-    ]);
-
-    $this->actingAs($admin)
-        ->post(route('gdpr.anonymize'), [
-            'subject_type' => 'lead',
-            'subject_id' => $lead->id,
-        ])
-        ->assertRedirect(route('gdpr.index'));
-
-    $lead->refresh();
-
-    expect($lead->email)->toEndWith('@anonymized.invalid')
-        ->and($lead->first_name)->toBe('Anonymized');
+    expect($customer->name)->toStartWith('Anonymized Customer')
+        ->and($customer->email)->toEndWith('@anonymized.invalid')
+        ->and($customer->phone)->not->toBe('555-0100')
+        ->and(GdprAudit::query()->where('action', 'anonymize')->where('subject_id', $customer->id)->exists())->toBeTrue();
 });
 
 test('admin cannot anonymize own user account', function () {
@@ -76,13 +54,13 @@ test('admin cannot anonymize own user account', function () {
 });
 
 test('non admin cannot anonymize', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
-    $lead = Lead::factory()->create();
+    $user = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create();
+    $customer = Customer::factory()->create();
 
     $this->actingAs($user)
         ->post(route('gdpr.anonymize'), [
-            'subject_type' => 'lead',
-            'subject_id' => $lead->id,
+            'subject_type' => 'customer',
+            'subject_id' => $customer->id,
         ])
         ->assertForbidden();
 });

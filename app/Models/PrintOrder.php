@@ -4,12 +4,16 @@ namespace App\Models;
 
 use App\Enums\PrintOrderStatus;
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\JobTypes\JobTypeCatalog;
+use App\Support\RelataLabels;
 use Database\Factories\PrintOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'tenant_id',
@@ -22,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'job_type',
     'quantity',
     'specifications',
+    'original_request',
     'instructions',
     'fulfillment_preference',
     'requested_deadline_at',
@@ -34,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'next_action',
     'consent_at',
     'consent_text',
+    'customer_note',
 ])]
 class PrintOrder extends Model
 {
@@ -45,6 +51,7 @@ class PrintOrder extends Model
         return [
             'status' => PrintOrderStatus::class,
             'specifications' => 'array',
+            'original_request' => 'array',
             'requested_deadline_at' => 'datetime',
             'confirmed_deadline_at' => 'datetime',
             'quoted_amount' => 'decimal:2',
@@ -92,6 +99,130 @@ class PrintOrder extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Company::class, 'tenant_id');
+    }
+
+    public function jobType(): BelongsTo
+    {
+        return $this->belongsTo(JobType::class, 'job_type', 'key');
+    }
+
+    /**
+     * The job type definition for this order, including deactivated types so
+     * historical orders remain readable.
+     */
+    public function jobTypeDefinition(): ?JobType
+    {
+        return app(JobTypeCatalog::class)->findForTenant((int) $this->tenant_id, (string) $this->job_type);
+    }
+
+    /**
+     * Display name of the job type (custom names included).
+     */
+    protected function jobTypeName(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->jobTypeDefinition()?->name
+            ?? RelataLabels::label('job_type', (string) $this->job_type));
+    }
+
+    /**
+     * Human-readable label => value rows for a specification set, using the
+     * job type's field definitions. Unknown/legacy keys fall back to generic
+     * labels so old orders still display.
+     *
+     * @param  array<string, mixed>|null  $specifications
+     * @return array<string, string>
+     */
+    public function specDisplayRows(?array $specifications = null, ?JobType $type = null): array
+    {
+        $catalog = app(JobTypeCatalog::class);
+        $specs = $specifications ?? $this->specifications ?? [];
+        $type ??= $this->jobTypeDefinition();
+
+        $rows = [];
+        $used = [];
+
+        if ($type !== null) {
+            foreach ($catalog->fields($type) as $field) {
+                $key = $field['key'];
+                $value = $specs[$key] ?? null;
+
+                if ($value === null || $value === '' || $value === []) {
+                    continue;
+                }
+
+                $display = $catalog->displayValue($field, $value);
+                $otherKey = $key.'_other';
+                $other = $specs[$otherKey] ?? null;
+                if (is_string($other) && trim($other) !== '') {
+                    $display .= ' ('.trim($other).')';
+                    $used[$otherKey] = true;
+                }
+
+                $rows[$field['label']] = $display;
+                $used[$key] = true;
+            }
+        }
+
+        foreach ($specs as $key => $value) {
+            if (isset($used[$key]) || $value === null || $value === '' || $value === []) {
+                continue;
+            }
+
+            if (is_array($value)) {
+                $value = implode(', ', array_map('strval', $value));
+            }
+
+            if (! is_scalar($value)) {
+                continue;
+            }
+
+            $rows[Str::headline(str_replace('_other', '', (string) $key))] = RelataLabels::label((string) $key, (string) $value);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Display rows for the customer's original (never-edited) submission.
+     *
+     * @return array<string, string>
+     */
+    public function originalRequestSpecRows(): array
+    {
+        $snapshot = $this->originalRequest();
+        $catalog = app(JobTypeCatalog::class);
+        $type = $catalog->findForTenant(
+            (int) $this->tenant_id,
+            (string) ($snapshot['job_type'] ?? $this->job_type),
+        );
+
+        return $this->specDisplayRows($snapshot['specifications'] ?? [], $type);
+    }
+
+    /**
+     * The customer's original submission, snapshotted at intake and never
+     * overwritten by staff edits to the agreed details.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function originalRequest(): ?array
+    {
+        $snapshot = $this->original_request;
+
+        if (is_array($snapshot) && $snapshot !== []) {
+            return $snapshot;
+        }
+
+        // Orders predating the snapshot column: reconstruct from live fields.
+        return [
+            'job_type' => $this->job_type,
+            'quantity' => $this->quantity,
+            'specifications' => $this->specifications,
+            'instructions' => $this->instructions,
+            'fulfillment_preference' => $this->fulfillment_preference,
+            'requested_deadline_at' => $this->requested_deadline_at?->toIso8601String(),
+            'source' => 'legacy',
+        ];
     }
 
     public function balanceDue(): string

@@ -9,7 +9,7 @@ beforeEach(function () {
 });
 
 test('a new user is sent to change the temporary password after sign-in', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
         'must_change_password' => true,
@@ -26,7 +26,7 @@ test('a new user is sent to change the temporary password after sign-in', functi
 });
 
 test('the user can replace the temporary password and continue', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'password' => 'Password1!',
         'must_change_password' => true,
     ]);
@@ -44,11 +44,11 @@ test('the user can replace the temporary password and continue', function () {
 
     $this->actingAs($user->fresh())
         ->get(route('welcome'))
-        ->assertOk();
+        ->assertRedirect(route('platform.companies.index'));
 });
 
 test('the temporary password cannot be reused', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'password' => 'Password1!',
         'must_change_password' => true,
     ]);
@@ -66,7 +66,7 @@ test('the temporary password cannot be reused', function () {
 });
 
 test('a user who must change their password can still sign out', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'must_change_password' => true,
     ]);
 

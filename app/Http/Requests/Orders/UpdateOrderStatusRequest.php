@@ -29,6 +29,7 @@ class UpdateOrderStatusRequest extends FormRequest
         return [
             'status' => ['required', Rule::enum(PrintOrderStatus::class)],
             'note' => ['nullable', 'string', 'max:2000'],
+            'collection_confirmed' => ['exclude_unless:status,completed', 'required', 'accepted'],
         ];
     }
 }

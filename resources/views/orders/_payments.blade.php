@@ -11,13 +11,13 @@
         <dt>Amount paid</dt>
         <dd>GH₵ {{ $order->amountPaidFormatted() }}</dd>
     </div>
-    <div class="payment-summary__item">
+    <div @class(['payment-summary__item', 'payment-summary__item--outstanding', 'is-positive' => (float) $order->balanceDue() > 0, 'is-clear' => (float) $order->balanceDue() <= 0])>
         <dt>Outstanding balance</dt>
         <dd>GH₵ {{ $order->balanceDue() }}</dd>
     </div>
 </dl>
 
-<p class="mb-4 text-xs text-muted">Payment status: <strong class="text-text">{{ ucfirst($order->payment_status) }}</strong> · kept separate from production status.</p>
+<p class="mb-4 text-xs text-muted">Payment status: <x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge> · kept separate from production status.</p>
 
 <p class="text-sm text-secondary">Payment entry and review are handled in the Payments workspace.</p>
 <a class="btn btn-secondary" href="{{ route('payments.record.order', $order) }}">Record payment</a>

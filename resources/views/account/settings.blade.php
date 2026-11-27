@@ -9,7 +9,7 @@
             <p class="mt-1 text-sm text-secondary">Update your personal profile and account security.</p>
         </header>
 
-        @if (session('success'))<p class="rounded-lg bg-accent/10 px-4 py-3 text-sm text-accent" role="status">{{ session('success') }}</p>@endif
+        @if (session('success'))<p class="rounded-lg bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ session('success') }}</p>@endif
 
         <section class="rounded-xl border border-border bg-surface p-5">
             <h2 class="font-semibold">Personal information</h2>

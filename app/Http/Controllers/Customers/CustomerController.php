@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Customers;
 
+use App\Enums\PrintOrderStatus;
 use App\Enums\RoleSlug;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -20,10 +21,10 @@ class CustomerController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $closedStatuses = [PrintOrderStatus::Completed->value, PrintOrderStatus::Cancelled->value];
         $query = Customer::query()
-            ->withCount(['printOrders' => fn (Builder $q) => $this->scopeVisibleOrders($q, $user)])
+            ->withCount(['printOrders as open_orders_count' => fn (Builder $q) => $this->scopeVisibleOrders($q, $user)->whereNotIn('status', $closedStatuses)])
             ->withMax(['printOrders as last_order_at' => fn (Builder $q) => $this->scopeVisibleOrders($q, $user)], 'created_at')
-            ->withSum(['printOrders as total_spent' => fn (Builder $q) => $this->scopeVisibleOrders($q, $user)], 'amount_paid')
             ->latest();
 
         if ($this->isRestrictedStaff($user)) {
@@ -34,7 +35,8 @@ class CustomerController extends Controller
             $query->where(function ($builder) use ($q): void {
                 $builder->where('name', 'ilike', "%{$q}%")
                     ->orWhere('phone', 'ilike', "%{$q}%")
-                    ->orWhere('phone_normalized', 'ilike', "%{$q}%");
+                    ->orWhere('phone_normalized', 'ilike', "%{$q}%")
+                    ->orWhere('email', 'ilike', "%{$q}%");
             });
         }
 
@@ -43,12 +45,13 @@ class CustomerController extends Controller
         $balances = PrintOrder::query()
             ->whereIn('customer_id', $customers->pluck('id'))
             ->when($user->hasRole(RoleSlug::BranchManager), fn (Builder $q) => $q->where('branch_id', $user->branch_id))
+            ->where('status', '!=', PrintOrderStatus::Cancelled->value)
             ->whereNotNull('quoted_amount')
-            ->get(['customer_id', 'quoted_amount', 'amount_paid'])
+            ->selectRaw('customer_id, SUM(CASE WHEN quoted_amount > amount_paid THEN quoted_amount - amount_paid ELSE 0 END) as balance_due')
             ->groupBy('customer_id')
-            ->map(fn ($rows) => $rows->sum(fn ($row) => max(0, (float) $row->quoted_amount - (float) $row->amount_paid)));
+            ->pluck('balance_due', 'customer_id');
 
-        $customers->getCollection()->transform(function (Customer $customer) use ($balances) {
+        $customers->getCollection()->transform(function (Customer $customer) use ($balances): Customer {
             $customer->setAttribute('balance_due', (float) ($balances[$customer->id] ?? 0));
 
             return $customer;
@@ -63,10 +66,26 @@ class CustomerController extends Controller
     {
         $user = $request->user();
         $this->authorizeBranchCustomer($customer, $user);
-        $customer->load(['printOrders' => function ($relation) use ($user): void {
-            $this->scopeVisibleOrders($relation->getQuery(), $user);
-            $relation->latest()->limit(50);
-        }]);
+        $visibleOrders = fn (): Builder => $this->scopeVisibleOrders($customer->printOrders()->getQuery(), $user);
+        $openOrders = $visibleOrders()
+            ->whereNotIn('status', [PrintOrderStatus::Completed->value, PrintOrderStatus::Cancelled->value])
+            ->with('branch')
+            ->latest()
+            ->get();
+        $completedOrders = $visibleOrders()
+            ->where('status', PrintOrderStatus::Completed->value)
+            ->with('statusHistories')
+            ->latest()
+            ->limit(5)
+            ->get();
+        $totalSpent = (float) $visibleOrders()
+            ->where('status', '!=', PrintOrderStatus::Cancelled->value)
+            ->sum('amount_paid');
+        $balanceDue = (float) $visibleOrders()
+            ->where('status', '!=', PrintOrderStatus::Cancelled->value)
+            ->whereNotNull('quoted_amount')
+            ->selectRaw('COALESCE(SUM(CASE WHEN quoted_amount > amount_paid THEN quoted_amount - amount_paid ELSE 0 END), 0) as balance_due')
+            ->value('balance_due');
 
         $mergeCandidates = $user->isShopOwner()
             ? Customer::query()
@@ -78,6 +97,10 @@ class CustomerController extends Controller
 
         return view('customers.show', [
             'customer' => $customer,
+            'openOrders' => $openOrders,
+            'completedOrders' => $completedOrders,
+            'totalSpent' => $totalSpent,
+            'balanceDue' => $balanceDue,
             'reminders' => $customer->reminders()->whereNull('completed_at')
                 ->when($user->hasRole(RoleSlug::BranchManager), fn (Builder $q) => $q->whereHas(
                     'printOrder', fn (Builder $orders) => $orders->where('branch_id', $user->branch_id)

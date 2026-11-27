@@ -11,13 +11,13 @@
             <div>
                 <a href="{{ route('payments.index') }}" class="text-sm text-secondary hover:text-primary">← Payments</a>
                 <h1 class="mt-2 text-2xl font-semibold">Payment for order {{ $order->reference ?: '#'.$order->id }}</h1>
-                <p class="mt-1 text-sm text-secondary">{{ $payment->recording_status?->label() }} · submitted {{ $payment->paid_at?->timezone('Africa/Accra')->format('j M Y, g:ia') }}</p>
+                <p class="mt-1 text-sm text-secondary"><x-ui.status-badge :status="$payment->recording_status" kind="payment">{{ $payment->recording_status?->label() }}</x-ui.status-badge> · submitted {{ $payment->paid_at?->timezone('Africa/Accra')->format('j M Y, g:ia') }}</p>
             </div>
             <p class="rounded-lg bg-page px-4 py-2 text-xl font-semibold">GH₵ {{ number_format((float) $payment->amount, 2) }}</p>
         </header>
 
         @if (session('success'))
-            <p class="rounded-lg bg-accent/10 px-4 py-3 text-sm text-accent" role="status">{{ session('success') }}</p>
+            <p class="rounded-lg bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ session('success') }}</p>
         @endif
         @if (session('error'))
             <p class="rounded-lg bg-warning/10 px-4 py-3 text-sm text-primary" role="alert">{{ session('error') }}</p>
@@ -32,7 +32,7 @@
             </div>
             <div>
                 <h2 class="mb-3 font-semibold">Related order</h2>
-                <p class="font-medium">{{ $order->reference ?: '#'.$order->id }} · {{ $order->status?->label() }}</p>
+                <p class="font-medium">{{ $order->reference ?: '#'.$order->id }} · <x-ui.status-badge :status="$order->status" /></p>
                 <p class="text-sm text-secondary">{{ $order->branch?->name ?: 'Main shop' }} · {{ $order->job_type ?: 'Print job' }}</p>
                 <a class="mt-2 inline-block text-sm text-accent hover:underline" href="{{ route('orders.show', $order) }}">Open order details</a>
             </div>
@@ -44,8 +44,8 @@
             </div>
             <div>
                 <h2 class="mb-3 font-semibold">Current status</h2>
-                <p>{{ $payment->recording_status?->label() }}</p>
-                <p class="text-sm text-secondary">Order payment status: {{ ucfirst($order->payment_status) }}</p>
+                <p><x-ui.status-badge :status="$payment->recording_status" kind="payment">{{ $payment->recording_status?->label() }}</x-ui.status-badge></p>
+                <p class="text-sm text-secondary">Order payment status: <x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge></p>
             </div>
         </section>
 

@@ -81,7 +81,7 @@ test('setup requires the company and a valid password', function () {
 });
 
 test('setup still works when other staff exist but no shop owner does', function () {
-    User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
 
     $this->post(route('setup.store'), [
         'company_name' => 'Northwind',

@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Public;
 
 use App\Models\Company;
+use App\Models\JobType;
+use App\Services\JobTypes\JobTypeCatalog;
 use App\Services\Slots\SlotAvailabilityService;
 use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -14,6 +16,13 @@ use Illuminate\Validation\Validator;
 
 class StorePublicOrderRequest extends FormRequest
 {
+    private ?JobType $jobType = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $cleanedSpecifications = null;
+
     public function authorize(): bool
     {
         return true;
@@ -38,32 +47,17 @@ class StorePublicOrderRequest extends FormRequest
             $specs = [];
         }
 
+        // Keep only scalar / array values; the catalog validates keys and values.
         $cleaned = collect($specs)
-            ->only([
-                'size', 'size_other',
-                'paper_type', 'paper_type_other',
-                'color', 'color_other',
-                'sides', 'sides_other',
-                'finishing', 'finishing_other',
-            ])
-            ->map(fn ($value) => is_string($value) ? trim($value) : $value)
+            ->map(fn ($value) => is_scalar($value) || is_array($value) ? $value : null)
             ->filter(fn ($value) => $value !== null && $value !== '')
             ->all();
 
-        $jobTypeOther = trim((string) $this->input('job_type_other', ''));
-        if ($this->input('job_type') === 'other' && $jobTypeOther !== '') {
-            $cleaned['job_type_other'] = $jobTypeOther;
-        }
-
         $deliveryAddress = trim((string) $this->input('delivery_address', ''));
-        if ($this->input('fulfillment_preference') === 'delivery' && $deliveryAddress !== '') {
-            $cleaned['delivery_address'] = $deliveryAddress;
-        }
 
         $this->merge([
-            'job_type_other' => $jobTypeOther !== '' ? $jobTypeOther : null,
-            'delivery_address' => $deliveryAddress !== '' ? $deliveryAddress : null,
             'specifications' => $cleaned === [] ? null : $cleaned,
+            'delivery_address' => $deliveryAddress !== '' ? $deliveryAddress : null,
         ]);
     }
 
@@ -76,36 +70,19 @@ class StorePublicOrderRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:255'],
-            'job_type' => ['required', 'string', Rule::in([
-                'document_printing',
-                'photocopy',
-                'business_cards',
-                'flyers',
-                'banner',
-                'tshirt',
-                'invitations',
-                'design',
-                'other',
-            ])],
-            'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-            'job_type_other' => ['nullable', 'required_if:job_type,other', 'string', 'max:200'],
+            'job_type' => ['required', 'string', 'max:60'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'delivery_address' => ['nullable', 'required_if:fulfillment_preference,delivery', 'string', 'max:500'],
             'specifications' => ['nullable', 'array'],
-            'specifications.size' => ['nullable', 'string', 'max:80'],
-            'specifications.size_other' => ['nullable', 'required_if:specifications.size,other', 'required_if:specifications.size,custom', 'string', 'max:120'],
-            'specifications.paper_type' => ['nullable', 'string', 'max:80'],
-            'specifications.paper_type_other' => ['nullable', 'required_if:specifications.paper_type,other', 'string', 'max:120'],
-            'specifications.color' => ['nullable', 'string', 'max:40'],
-            'specifications.color_other' => ['nullable', 'required_if:specifications.color,other', 'string', 'max:120'],
-            'specifications.sides' => ['nullable', 'string', 'max:40'],
-            'specifications.sides_other' => ['nullable', 'required_if:specifications.sides,other', 'string', 'max:120'],
-            'specifications.finishing' => ['nullable', 'string', 'max:120'],
-            'specifications.finishing_other' => ['nullable', 'required_if:specifications.finishing,other', 'string', 'max:120'],
-            'specifications.job_type_other' => ['nullable', 'string', 'max:200'],
-            'specifications.delivery_address' => ['nullable', 'string', 'max:500'],
+            'spec_files' => ['nullable', 'array'],
+            'spec_files.*' => [
+                'file',
+                'max:102400',
+                'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg,txt,csv,mp4,mov,mp3,wav',
+            ],
             'instructions' => ['nullable', 'string', 'max:5000'],
             'fulfillment_preference' => ['nullable', 'string', Rule::in(['collect', 'delivery'])],
-            'requested_deadline_at' => ['nullable', 'date', 'after:now'],
+            'requested_deadline_at' => ['nullable', 'date'],
             'consent' => ['accepted'],
             'website' => ['prohibited'],
             'files' => ['nullable', 'array', 'max:10'],
@@ -127,22 +104,17 @@ class StorePublicOrderRequest extends FormRequest
             'files.*.uploaded' => 'That file did not reach the server. Try again, or use PDF, Word, JPG, or PNG under 100 MB.',
             'files.*.extensions' => 'Unsupported file type. Use PDF, Word, images, or common design formats.',
             'files.*.max' => 'Each file must be 100 MB or smaller.',
-            'requested_deadline_at.after' => 'Choose a collection time in the future.',
-            'job_type_other.required_if' => 'Please describe what you need printed.',
+            'spec_files.*.uploaded' => 'That file did not reach the server. Try again.',
+            'spec_files.*.extensions' => 'Unsupported file type for that field.',
+            'spec_files.*.max' => 'Each file must be 100 MB or smaller.',
             'delivery_address.required_if' => 'Please enter the delivery address.',
-            'specifications.size_other.required_if' => 'Please describe the size.',
-            'specifications.paper_type_other.required_if' => 'Please describe the material.',
-            'specifications.color_other.required_if' => 'Please describe the colour.',
-            'specifications.sides_other.required_if' => 'Please describe the sides.',
-            'specifications.finishing_other.required_if' => 'Please describe the finishing.',
         ];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            $value = $this->input('requested_deadline_at');
-            if (! is_string($value) || trim($value) === '') {
+            if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
@@ -151,22 +123,110 @@ class StorePublicOrderRequest extends FormRequest
                 return;
             }
 
-            try {
-                $when = Carbon::parse($value, 'Africa/Accra');
-            } catch (\Throwable) {
-                $validator->errors()->add('requested_deadline_at', 'Choose a valid pickup date and time.');
+            $catalog = app(JobTypeCatalog::class);
+            $type = $catalog->findForTenant((int) $shop->id, (string) $this->input('job_type'));
+
+            if ($type === null || ! $type->is_active) {
+                $validator->errors()->add('job_type', 'Please choose a valid job type.');
 
                 return;
             }
 
-            if (! app(SlotAvailabilityService::class)->isAvailable($shop, $when)) {
-                $contact = $shop->phone ?: (($shop->settings['momo_number'] ?? null) ?: null);
-                $hint = $contact
-                    ? " That slot is full or unavailable. Choose another day or time, or contact the shop on {$contact}."
-                    : ' That slot is full or unavailable. Choose another day or time, or contact the shop.';
+            $this->jobType = $type;
 
-                $validator->errors()->add('requested_deadline_at', trim($hint));
+            // Pickup, fulfilment and quantity only apply when the job type uses them.
+            if (! $type->uses_pickup) {
+                $this->merge([
+                    'fulfillment_preference' => null,
+                    'requested_deadline_at' => null,
+                    'delivery_address' => null,
+                ]);
             }
+
+            if (! $type->uses_quantity) {
+                $this->merge(['quantity' => 1]);
+            } elseif ($this->input('quantity') === null) {
+                $validator->errors()->add('quantity', 'Quantity is required.');
+            }
+
+            try {
+                $cleaned = $catalog->cleanValues($type, (array) $this->input('specifications', []));
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $key => $messages) {
+                    foreach ($messages as $message) {
+                        $validator->errors()->add($key, $message);
+                    }
+                }
+
+                return;
+            }
+
+            // File-type fields: require an upload when the field is required.
+            foreach ($catalog->fields($type) as $field) {
+                if ($field['type'] !== 'file' || ! $this->isFieldVisibleForRequest($catalog, $type, $field)) {
+                    continue;
+                }
+
+                $hasExisting = isset($cleaned[$field['key']]) && filled($cleaned[$field['key']]);
+                $hasUpload = $this->file("spec_files.{$field['key']}") !== null;
+
+                if ($field['required'] && ! $hasExisting && ! $hasUpload) {
+                    $validator->errors()->add("specifications.{$field['key']}", $field['label'].' is required.');
+                }
+            }
+
+            $this->cleanedSpecifications = $cleaned === [] ? null : $cleaned;
+
+            $this->validatePickupSlot($validator, $shop, $type);
         });
+    }
+
+    public function resolvedJobType(): ?JobType
+    {
+        return $this->jobType;
+    }
+
+    /**
+     * Specification values cleaned against the job type's field definitions.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function cleanedSpecifications(): ?array
+    {
+        return $this->cleanedSpecifications;
+    }
+
+    private function isFieldVisibleForRequest(JobTypeCatalog $catalog, JobType $type, array $field): bool
+    {
+        return $catalog->isFieldVisible($field, (array) $this->input('specifications', []));
+    }
+
+    private function validatePickupSlot(Validator $validator, Company $shop, JobType $type): void
+    {
+        if (! $type->uses_pickup) {
+            return;
+        }
+
+        $value = $this->input('requested_deadline_at');
+        if (! is_string($value) || trim($value) === '') {
+            return;
+        }
+
+        try {
+            $when = Carbon::parse($value, 'Africa/Accra');
+        } catch (\Throwable) {
+            $validator->errors()->add('requested_deadline_at', 'Choose a valid pickup date and time.');
+
+            return;
+        }
+
+        if (! app(SlotAvailabilityService::class)->isAvailable($shop, $when)) {
+            $contact = $shop->phone ?: (($shop->settings['momo_number'] ?? null) ?: null);
+            $hint = $contact
+                ? " That slot is full or unavailable. Choose another day or time, or contact the shop on {$contact}."
+                : ' That slot is full or unavailable. Choose another day or time, or contact the shop.';
+
+            $validator->errors()->add('requested_deadline_at', trim($hint));
+        }
     }
 }

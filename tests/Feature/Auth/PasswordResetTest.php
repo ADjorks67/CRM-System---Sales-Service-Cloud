@@ -16,7 +16,7 @@ beforeEach(function () {
 test('password reset link can be requested', function () {
     Notification::fake();
 
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
     ]);
 
@@ -29,7 +29,7 @@ test('password reset link can be requested', function () {
 test('password can be reset with valid token', function () {
     Notification::fake();
 
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
         'must_change_password' => true,
@@ -51,7 +51,7 @@ test('password can be reset with valid token', function () {
 
 test('password reset link works even when another user is already signed in', function () {
     $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
     ]);
 
@@ -66,7 +66,7 @@ test('password reset link works even when another user is already signed in', fu
 });
 
 test('password reset rejects reuse of last five passwords', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
     ]);
@@ -86,7 +86,7 @@ test('password reset rejects reuse of last five passwords', function () {
 });
 
 test('password complexity is enforced on reset', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
     ]);
 

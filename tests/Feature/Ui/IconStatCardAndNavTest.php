@@ -1,8 +1,9 @@
 <?php
 
 use App\Enums\RoleSlug;
-use App\Models\Task;
+use App\Models\Company;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Blade;
 
@@ -11,7 +12,7 @@ beforeEach(function () {
 });
 
 test('the icon component renders one shared stroke', function () {
-    $html = Blade::render('<x-icon name="leads" />');
+    $html = Blade::render('<x-icon name="orders" />');
 
     expect($html)->toContain('viewBox="0 0 24 24"')
         ->and($html)->toContain('stroke="currentColor"')
@@ -23,17 +24,17 @@ test('the icon component renders one shared stroke', function () {
 test('a stat card links to its list and formats money', function () {
     $html = Blade::render(<<<'BLADE'
         <x-stat-card
-            label="Open pipeline"
+            label="Orders this week"
             :value="80000"
             format="currency"
-            href="/opportunities?view=open"
-            icon="opportunities"
-            caption="Sum of open opportunity amounts"
+            href="/orders"
+            icon="package"
+            caption="Confirmed order value"
         />
     BLADE);
 
-    expect($html)->toContain('href="/opportunities?view=open"')
-        ->and($html)->toContain('Open pipeline')
+    expect($html)->toContain('href="/orders"')
+        ->and($html)->toContain('Orders this week')
         ->and($html)->toContain('$80,000.00')
         ->and($html)->toContain('stat-card-value');
 });
@@ -41,52 +42,38 @@ test('a stat card links to its list and formats money', function () {
 test('a zero stat card shows zero and a hint link', function () {
     $html = Blade::render(<<<'BLADE'
         <x-stat-card
-            label="Open pipeline"
+            label="Orders this week"
             :value="0"
             format="currency"
-            href="/opportunities?view=open"
-            hint="Add a deal"
-            hint-href="/opportunities/create"
-            icon="opportunities"
-            caption="Sum of open opportunity amounts"
+            href="/orders"
+            hint="Create an order"
+            hint-href="/orders/manual/create"
+            icon="package"
+            caption="Confirmed order value"
         />
     BLADE);
 
     expect($html)->toContain('>0<')
-        ->and($html)->toContain('Add a deal')
-        ->and($html)->toContain('href="/opportunities/create"')
+        ->and($html)->toContain('Create an order')
+        ->and($html)->toContain('href="/orders/manual/create"')
         ->and($html)->not->toContain('$0');
 });
 
 test('a loading stat card shows a skeleton', function () {
-    $html = Blade::render('<x-stat-card label="Open pipeline" loading />');
+    $html = Blade::render('<x-stat-card label="Orders this week" loading />');
 
     expect($html)->toContain('aria-busy="true"')
         ->and($html)->toContain('skeleton');
 });
 
 test('the current page is marked in the sidebar', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $user = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
 
     $this->actingAs($user)
-        ->get(route('welcome'))
+        ->get(route('orders.index'))
         ->assertOk()
         ->assertSee('aria-current="page"', false)
         ->assertSee('crm-nav-link is-active', false);
-});
-
-test('the sidebar shows an open task count only when tasks are open', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
-
-    $this->actingAs($user)
-        ->get(route('welcome'))
-        ->assertOk()
-        ->assertDontSee('nav-count', false);
-
-    Task::factory()->ownedBy($user)->create(['subject' => 'Badge task']);
-
-    $this->actingAs($user)
-        ->get(route('welcome'))
-        ->assertOk()
-        ->assertSee('class="nav-count">1<', false);
 });

@@ -8,7 +8,7 @@
             <h1 class="text-2xl font-semibold">Orders</h1>
             <p class="mt-1 text-sm text-secondary">Inbox for print jobs in your shop.</p>
         </div>
-        <a href="{{ route('orders.manual.create') }}" class="btn btn-primary">New walk-in order</a>
+        <a href="{{ route('orders.manual.create') }}" class="btn btn-primary btn-new-order">New walk-in order</a>
     </div>
 
     <nav class="mb-5 flex gap-2 overflow-x-auto border-b border-border" aria-label="Order workflows">
@@ -21,13 +21,13 @@
                     'border-transparent text-secondary hover:text-primary' => $workflow !== $key,
                 ])
                 @if ($workflow === $key) aria-current="page" @endif
-            >{{ $label }}</a>
+            >{{ $label }} <span class="ml-1 text-xs text-muted">{{ $workflowCounts[$key] ?? 0 }}</span></a>
         @endforeach
     </nav>
 
     <form method="get" class="mb-4 flex flex-wrap gap-3">
         <input type="hidden" name="workflow" value="{{ $workflow }}">
-        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search reference, customer ID, name or phone" class="min-h-11 w-full min-w-0 rounded border border-border bg-page px-3 text-sm sm:w-auto sm:min-w-[16rem]">
+        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search reference, customer, phone or job details" class="min-h-11 w-full min-w-0 rounded border border-border bg-page px-3 text-sm sm:w-auto sm:min-w-[16rem]">
         <select name="status" class="min-h-11 w-full rounded border border-border bg-page px-3 text-sm sm:w-auto">
             <option value="">All statuses</option>
             @foreach ($statuses as $status)
@@ -46,6 +46,7 @@
                     <tr>
                         <th class="px-3 py-3">Reference</th>
                         <th class="px-3 py-3">Customer</th>
+                        <th class="px-3 py-3">Job</th>
                         <th class="px-3 py-3">Status</th>
                         <th class="px-3 py-3">Payment</th>
                         <th class="px-3 py-3">Next action</th>
@@ -66,8 +67,12 @@
                                 @endif
                                 <div class="text-muted">{{ $order->customer?->phone }}</div>
                             </td>
-                            <td class="px-3 py-3">{{ $order->status?->label() }}</td>
-                            <td class="px-3 py-3">{{ ucfirst($order->payment_status) }}</td>
+                            <td class="px-3 py-3">
+                                <div class="font-medium">{{ $order->job_type_name }}</div>
+                                <div class="max-w-[16rem] truncate text-xs text-muted" title="{{ $order->spec_summary }}">{{ $order->spec_summary }}</div>
+                            </td>
+                            <td class="px-3 py-3"><x-ui.status-badge :status="$order->status" /></td>
+                            <td class="px-3 py-3"><x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge></td>
                             <td class="px-3 py-3 text-secondary">{{ $order->next_action }}</td>
                         </tr>
                     @endforeach

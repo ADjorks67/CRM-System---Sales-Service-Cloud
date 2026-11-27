@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Models\BlockedPhone;
+use App\Services\JobTypes\JobTypeCatalog;
 use App\Services\Messaging\ControlledEmailService;
 use App\Support\OpeningHours;
 use App\Support\Phone;
-use App\Support\RelataLabels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -28,7 +28,11 @@ class ShopSettingsController extends Controller
             'openingHoursNotes' => old('opening_hours_notes', $hours['notes']),
             'openingHourDays' => OpeningHours::dayLabels(),
             'blockedPhones' => BlockedPhone::query()->latest()->get(),
-            'jobTypes' => RelataLabels::jobTypes(),
+            'jobTypes' => app(JobTypeCatalog::class)
+                ->typesForTenant((int) $company->id)
+                ->pluck('name', 'key'),
+            'jobTypeList' => app(JobTypeCatalog::class)
+                ->typesForTenant((int) $company->id),
             'orderUrl' => $company->slug
                 ? route('public.orders.create', $company->slug)
                 : null,

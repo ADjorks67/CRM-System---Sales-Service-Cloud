@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\RoleSlug;
+use App\Models\Company;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RolePermissionSeeder;
 
 beforeEach(function () {
@@ -14,18 +16,17 @@ test('guests see the welcome page instead of the dashboard', function () {
         ->assertSee('Every Printing Order. Every Customer. Everything in One Place.', false);
 });
 
-test('authenticated users can view the home page', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+test('shop users are redirected from the root to today', function () {
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $user = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
 
     $this->actingAs($user)
         ->get(route('welcome'))
-        ->assertOk()
-        ->assertSee('Home', false)
-        ->assertSee('Leads', false)
-        ->assertSee('Accounts', false);
+        ->assertRedirect(route('today'));
 });
 
-test('chart and calendar blade components render registration hooks', function () {
+test('chart blade component renders registration hook', function () {
     $html = view('components.chart', [
         'type' => 'donut',
         'config' => [
@@ -35,13 +36,4 @@ test('chart and calendar blade components render registration hooks', function (
     ])->render();
 
     expect($html)->toContain('data-crm-chart="donut"');
-
-    $calendar = view('components.calendar', [
-        'eventsUrl' => '/events.json',
-        'view' => 'timeGridWeek',
-    ])->render();
-
-    expect($calendar)->toContain('data-crm-calendar');
-    expect($calendar)->toContain('data-crm-calendar-events="/events.json"');
-    expect($calendar)->toContain('data-crm-calendar-view="timeGridWeek"');
 });

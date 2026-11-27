@@ -1,8 +1,9 @@
 <?php
 
 use App\Enums\RoleSlug;
-use App\Models\Account;
+use App\Models\Company;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RolePermissionSeeder;
 
 beforeEach(function () {
@@ -20,10 +21,12 @@ test('guest login page has skip link labelled fields and csrf token', function (
 });
 
 test('authenticated layout exposes primary nav landmark and skip link', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $user = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
 
     $this->actingAs($user)
-        ->get(route('welcome'))
+        ->get(route('today'))
         ->assertOk()
         ->assertSee('Skip to main content', false)
         ->assertSee('aria-label="Primary"', false)
@@ -31,22 +34,13 @@ test('authenticated layout exposes primary nav landmark and skip link', function
         ->assertSee('role="search"', false);
 });
 
-test('account create form fields are labelled for screen readers', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+test('manual order form fields are labelled for screen readers', function () {
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $user = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
 
     $this->actingAs($user)
-        ->get(route('accounts.create'))
+        ->get(route('orders.manual.create'))
         ->assertOk()
-        ->assertSee('for="name"', false)
         ->assertSee('<label', false);
-});
-
-test('destructive confirm patterns remain on account show', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
-    $account = Account::factory()->ownedBy($user)->create();
-
-    $this->actingAs($user)
-        ->get(route('accounts.show', $account))
-        ->assertOk()
-        ->assertSee('confirm(', false);
 });

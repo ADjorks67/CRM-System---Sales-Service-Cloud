@@ -37,20 +37,19 @@ test('order show page has tabs summary and customer files section', function () 
     $this->actingAs($staff)
         ->get(route('orders.show', $order))
         ->assertOk()
-        ->assertSee('Next step', false)
         ->assertSee('Review and confirm', false)
-        ->assertSee('Details', false)
+        ->assertSee('Job specifications', false)
+        ->assertSee('Activity', false)
         ->assertSee('Files', false)
         ->assertDontSee('id="tab-payments"', false)
         ->assertDontSee('id="tab-history"', false)
-        ->assertSee('Production progress', false)
-        ->assertSee('Payment status summary', false)
+        ->assertSee('Payment summary', false)
         ->assertSee(route('payments.record.order', $order), false)
         ->assertSee('Customer files', false)
         ->assertSee('customer-brief.pdf', false)
         ->assertSee('Full colour', false)
         ->assertSee('One side', false)
-        ->assertSee('>Full colour<', false);
+        ->assertDontSee('Customer name</label>', false);
 });
 
 test('orders workflow filters keep the same records and references open their order', function () {

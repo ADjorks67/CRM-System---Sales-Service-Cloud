@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\RoleSlug;
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Plan;
 use App\Models\PrintOrder;
@@ -34,7 +35,10 @@ test('growth owner can open role dashboard and export csv', function (): void {
 
 test('designer dashboard is forbidden to cashier', function (): void {
     $shop = Company::factory()->create(['setup_completed' => true]);
-    $cashier = User::factory()->withRole(RoleSlug::Cashier->value)->create(['company_id' => $shop->id]);
+    $cashier = User::factory()->withRole(RoleSlug::Cashier->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => Branch::factory()->create(['tenant_id' => $shop->id])->id,
+    ]);
     $plan = Plan::query()->where('code', 'growth')->firstOrFail();
     Subscription::factory()->active()->create(['tenant_id' => $shop->id, 'plan_id' => $plan->id]);
 

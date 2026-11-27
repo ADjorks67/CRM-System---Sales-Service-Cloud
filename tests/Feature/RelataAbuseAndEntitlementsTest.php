@@ -35,6 +35,13 @@ test('blocked phone cannot submit a public order', function (): void {
         'phone' => '0249998877',
         'job_type' => 'photocopy',
         'quantity' => 1,
+        'specifications' => [
+            'pages' => 5,
+            'copies' => 1,
+            'size' => 'a4',
+            'color' => 'black_white',
+            'sides' => 'single',
+        ],
         'consent' => '1',
     ])->assertSessionHasErrors('phone');
 });

@@ -14,12 +14,9 @@
         (() => {
             try {
                 const stored = localStorage.getItem('crm-theme') || localStorage.getItem('crm-theme-v2');
-                const isRelataShop = @json(auth()->check() && auth()->user()?->company_id !== null);
-                const theme = isRelataShop
-                    ? 'dark'
-                    : (stored === 'light' || stored === 'dark'
-                        ? stored
-                        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+                const theme = stored === 'light' || stored === 'dark'
+                    ? stored
+                    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
                 document.documentElement.dataset.theme = theme;
                 localStorage.setItem('crm-theme', theme);
                 localStorage.removeItem('crm-theme-v2');

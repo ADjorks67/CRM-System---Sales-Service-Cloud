@@ -34,6 +34,13 @@ test('public customer can submit an order without an account', function (): void
         'phone' => '0241234567',
         'job_type' => 'document_printing',
         'quantity' => 20,
+        'specifications' => [
+            'pages' => 10,
+            'copies' => 2,
+            'size' => 'a4',
+            'color' => 'full_colour',
+            'sides' => 'double',
+        ],
         'instructions' => 'Colour, double sided',
         'consent' => '1',
         'files' => [UploadedFile::fake()->create('flyer.pdf', 100, 'application/pdf')],
@@ -63,6 +70,13 @@ test('public form does not accept an arbitrary tenant id', function (): void {
         'phone' => '0541112233',
         'job_type' => 'photocopy',
         'quantity' => 1,
+        'specifications' => [
+            'pages' => 5,
+            'copies' => 1,
+            'size' => 'a4',
+            'color' => 'black_white',
+            'sides' => 'single',
+        ],
         'consent' => '1',
         'tenant_id' => $other->id,
     ])->assertRedirect();

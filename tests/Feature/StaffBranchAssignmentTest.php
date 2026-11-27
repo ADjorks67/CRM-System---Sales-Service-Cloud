@@ -3,10 +3,13 @@
 use App\Enums\RoleSlug;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Plan;
 use App\Models\Role;
 use App\Models\StaffBranchAssignment;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\GrowthStaffBillingCalculator;
+use App\Services\Entitlements\PlanCatalog;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -14,6 +17,11 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->seed(RolePermissionSeeder::class);
+    config([
+        'relata.plans.growth.price_ghs' => 300,
+        'relata.plans.growth.checkout_enabled' => true,
+    ]);
+    app(PlanCatalog::class)->syncFromConfig();
 });
 
 test('designer assigned to two branches counts toward each branch allowance', function (): void {
@@ -44,6 +52,10 @@ test('designer assigned to two branches counts toward each branch allowance', fu
 
 test('deactivating an assignment stops future billing counts without deleting history', function (): void {
     $shop = Company::factory()->create();
+    Subscription::factory()->active()->create([
+        'tenant_id' => $shop->id,
+        'plan_id' => Plan::query()->where('code', 'growth')->firstOrFail()->id,
+    ]);
     $role = Role::query()->where('slug', RoleSlug::Designer->value)->firstOrFail();
     $owner = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
     $user = User::factory()->withRole(RoleSlug::Designer->value)->create(['company_id' => $shop->id]);

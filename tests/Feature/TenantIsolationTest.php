@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RoleSlug;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
@@ -35,7 +36,7 @@ test('authenticated user cannot load another tenant order on today poll', functi
     $shopA = Company::factory()->create(['slug' => 'alpha-print', 'setup_completed' => true]);
     $shopB = Company::factory()->create(['slug' => 'beta-print', 'setup_completed' => true]);
 
-    $userA = User::factory()->create(['company_id' => $shopA->id]);
+    $userA = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shopA->id]);
     PrintOrder::factory()->create(['tenant_id' => $shopB->id]);
 
     $this->actingAs($userA)

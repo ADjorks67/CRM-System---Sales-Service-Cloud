@@ -16,7 +16,7 @@
             <p class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-primary" role="alert">{{ session('error') }}</p>
         @endif
         @if (session('success'))
-            <p class="rounded-lg border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-accent" role="status">{{ session('success') }}</p>
+            <p class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ session('success') }}</p>
         @endif
 
         @php
@@ -67,12 +67,7 @@
                         <p class="text-sm">{{ $payment->method?->label() }} · {{ $payment->paid_at?->timezone('Africa/Accra')->format('j M, g:ia') }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <span @class([
-                            'inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-medium',
-                            'bg-warning/10 text-warning' => $payment->recording_status === \App\Enums\PaymentRecordingStatus::AwaitingConfirmation,
-                            'bg-accent/10 text-accent' => in_array($payment->recording_status, [\App\Enums\PaymentRecordingStatus::Confirmed, \App\Enums\PaymentRecordingStatus::Recorded], true),
-                            'bg-page text-muted' => $payment->recording_status === \App\Enums\PaymentRecordingStatus::Rejected,
-                        ])>{{ $payment->recording_status?->label() }}</span>
+                        <x-ui.status-badge :status="$payment->recording_status" kind="payment">{{ $payment->recording_status?->label() }}</x-ui.status-badge>
                         <a class="btn btn-secondary w-fit" href="{{ route('payments.show', $payment) }}">View details</a>
                     </div>
                 </article>

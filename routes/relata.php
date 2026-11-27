@@ -32,11 +32,13 @@ use App\Http\Controllers\PriceList\PriceListController;
 use App\Http\Controllers\Privacy\PrivacyController;
 use App\Http\Controllers\Proofs\OrderProofController;
 use App\Http\Controllers\Public\OrderTrackingController;
+use App\Http\Controllers\Public\OrderTrackingFileController;
 use App\Http\Controllers\Public\OrderTrackingLookupController;
 use App\Http\Controllers\Public\PublicOrderController;
 use App\Http\Controllers\Public\PublicPaymentClaimController;
 use App\Http\Controllers\Public\PublicProofResponseController;
 use App\Http\Controllers\Setup\ShopSetupWizardController;
+use App\Http\Controllers\Shop\JobTypeController;
 use App\Http\Controllers\Shop\ShopQrPosterController;
 use App\Http\Controllers\Shop\ShopSettingsController;
 use App\Http\Controllers\Team\StaffInvitationController;
@@ -80,6 +82,9 @@ Route::prefix('order/{shop}')->name('public.orders.')->group(function (): void {
         ->middleware('throttle:10,1')
         ->name('track.lookup.store');
     Route::get('/track/{token}', [OrderTrackingController::class, 'show'])->name('track');
+    Route::get('/track/{token}/files/{file}', OrderTrackingFileController::class)
+        ->whereNumber('file')
+        ->name('files.view');
     Route::post('/track/{token}/payments', [PublicPaymentClaimController::class, 'store'])
         ->middleware('throttle:10,1')
         ->name('payments.claim');
@@ -117,6 +122,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::post('/orders/manual', [ManualOrderController::class, 'store'])->name('orders.manual.store');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::get('/history', [HistoryController::class, 'index'])->name('history.index');
+        Route::get('/history/orders/{order}', [HistoryController::class, 'showOrder'])->name('history.order');
+        Route::post('/history/orders/{order}/reorder', [HistoryController::class, 'reorder'])->name('history.reorder');
         Route::get('/history/customers/{customer}', [HistoryController::class, 'show'])->name('history.show');
         Route::get('/payments/record', [PaymentController::class, 'recordOrders'])->name('payments.record.orders');
         Route::get('/payments/orders/{order}/record', [PaymentController::class, 'createRecord'])->name('payments.record.order');
@@ -127,11 +134,14 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::post('/payments/{payment}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
         Route::put('/orders/{order}/details', [OrderController::class, 'updateDetails'])->name('orders.details.update');
         Route::post('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('/orders/{order}/accept', [OrderController::class, 'accept'])->name('orders.accept');
+        Route::post('/orders/{order}/reopen', [OrderController::class, 'reopen'])->name('orders.reopen');
         Route::post('/orders/{order}/confirm-deadline', [OrderController::class, 'confirmDeadline'])->name('orders.confirm-deadline');
         Route::post('/orders/{order}/confirm-price', [OrderController::class, 'confirmPrice'])->name('orders.confirm-price');
         Route::post('/orders/{order}/transfer-branch', TransferOrderBranchController::class)->name('orders.transfer-branch');
         Route::get('/orders/{order}/files/{file}', OrderFileDownloadController::class)->name('orders.files.download');
         Route::post('/orders/{order}/files', [OrderArtworkController::class, 'store'])->name('orders.files.store');
+        Route::put('/orders/{order}/files/{file}/visibility', [OrderArtworkController::class, 'updateVisibility'])->name('orders.files.visibility');
         Route::post('/orders/{order}/tracking/regenerate', RegenerateTrackingTokenController::class)->name('orders.tracking.regenerate');
         Route::post('/orders/{order}/tracking/revoke', RevokeTrackingTokenController::class)->name('orders.tracking.revoke');
         Route::post('/orders/{order}/proofs', [OrderProofController::class, 'store'])->name('orders.proofs.store');
@@ -165,6 +175,13 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/shop/settings', [ShopSettingsController::class, 'edit'])->name('shop.settings.edit');
             Route::put('/shop/settings', [ShopSettingsController::class, 'update'])->name('shop.settings.update');
             Route::get('/shop/qr-poster', ShopQrPosterController::class)->name('shop.qr-poster');
+
+            Route::get('/shop/job-types', [JobTypeController::class, 'index'])->name('shop.job-types.index');
+            Route::get('/shop/job-types/create', [JobTypeController::class, 'create'])->name('shop.job-types.create');
+            Route::post('/shop/job-types', [JobTypeController::class, 'store'])->name('shop.job-types.store');
+            Route::get('/shop/job-types/{jobType}/edit', [JobTypeController::class, 'edit'])->name('shop.job-types.edit');
+            Route::put('/shop/job-types/{jobType}', [JobTypeController::class, 'update'])->name('shop.job-types.update');
+            Route::delete('/shop/job-types/{jobType}', [JobTypeController::class, 'destroy'])->name('shop.job-types.destroy');
 
             Route::get('/price-list', [PriceListController::class, 'edit'])->name('price-list.edit');
             Route::post('/price-list', [PriceListController::class, 'store'])->name('price-list.store');

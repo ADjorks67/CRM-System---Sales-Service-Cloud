@@ -36,8 +36,14 @@ class OrderArtworkService
      * @param  array<int, UploadedFile>  $files
      * @return list<OrderFile>
      */
-    public function attachMany(Company $shop, PrintOrder $order, array $files, string $source = 'shop'): array
-    {
+    public function attachMany(
+        Company $shop,
+        PrintOrder $order,
+        array $files,
+        string $source = 'shop',
+        ?string $visibility = null,
+        ?string $customerLabel = null,
+    ): array {
         if ((int) $order->tenant_id !== (int) $shop->id) {
             throw ValidationException::withMessages([
                 'files' => 'Order does not belong to this shop.',
@@ -52,14 +58,20 @@ class OrderArtworkService
         $stored = [];
 
         foreach ($uploads as $upload) {
-            $stored[] = $this->attachOne($shop, $order, $upload, $source);
+            $stored[] = $this->attachOne($shop, $order, $upload, $source, $visibility, $customerLabel);
         }
 
         return $stored;
     }
 
-    public function attachOne(Company $shop, PrintOrder $order, UploadedFile $upload, string $source = 'shop'): OrderFile
-    {
+    public function attachOne(
+        Company $shop,
+        PrintOrder $order,
+        UploadedFile $upload,
+        string $source = 'shop',
+        ?string $visibility = null,
+        ?string $customerLabel = null,
+    ): OrderFile {
         $this->fileValidator->assertAllowed($upload);
 
         $converted = $this->heic->convertIfNeeded($upload);
@@ -71,6 +83,12 @@ class OrderArtworkService
             ? strlen($converted['contents'])
             : ($upload->getSize() ?: 0);
         $source = in_array($source, ['customer', 'shop'], true) ? $source : 'shop';
+        $visibility = $source === 'customer'
+            ? 'customer_upload'
+            : (in_array($visibility, ['internal', 'shared_with_customer'], true) ? $visibility : 'internal');
+        $customerLabel = $source === 'shop'
+            ? (in_array($customerLabel, ['finished_work', 'proof', 'receipt', 'other'], true) ? $customerLabel : 'other')
+            : null;
 
         $file = OrderFile::query()->create([
             'tenant_id' => $shop->id,
@@ -82,6 +100,8 @@ class OrderArtworkService
             'size_bytes' => $sizeBytes,
             'kind' => 'artwork',
             'source' => $source,
+            'visibility' => $visibility,
+            'customer_label' => $customerLabel,
         ]);
 
         $path = $this->paths->forOrderFile($shop, $order, $file->id);

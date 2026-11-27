@@ -41,7 +41,11 @@ class SetupAdministratorRequest extends FormRequest
     private function administratorExists(): bool
     {
         return User::query()
-            ->whereHas('role', fn ($query) => $query->where('slug', RoleSlug::SystemAdministrator->value))
+            ->whereNotNull('company_id')
+            ->whereHas('role', fn ($query) => $query->whereIn('slug', [
+                RoleSlug::ShopOwner->value,
+                RoleSlug::SystemAdministrator->value,
+            ]))
             ->exists();
     }
 }

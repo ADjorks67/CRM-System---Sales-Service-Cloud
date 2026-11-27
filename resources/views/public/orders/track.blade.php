@@ -16,6 +16,10 @@
     if ($currentIndex === false) {
         $currentIndex = 0;
     }
+    $usesPickup = $jobType?->uses_pickup ?? true;
+    $usesQuantity = $jobType?->uses_quantity ?? true;
+    $statusLabel = fn (string $value): string => $jobType?->statusLabel($value)
+        ?? (PrintOrderStatus::tryFrom($value)?->label() ?? $value);
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
@@ -31,6 +35,9 @@
         <p class="text-sm text-[var(--accent)]">{{ $shop->name }}</p>
         <h1 class="mt-2 text-2xl font-semibold">{{ $order->reference }}</h1>
         <p class="mt-2 text-sm text-[var(--text-secondary)]">Hello {{ $order->customer?->name }}. Here is the status of your order only.</p>
+        @if ($order->customer_note)
+            <p class="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]">{{ $order->customer_note }}</p>
+        @endif
 
         @if (session('success'))
             <p class="mt-4 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--accent)]" role="status">{{ session('success') }}</p>
@@ -43,34 +50,52 @@
                     'rounded-full border px-3 py-1 text-xs',
                     'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]' => $idx <= $currentIndex,
                     'border-[var(--border)] text-[var(--text-muted)]' => $idx > $currentIndex,
-                ])>{{ $label }}</li>
+                ])>{{ $jobType?->statusLabel($value) ?? $label }}</li>
             @endforeach
         </ol>
 
         <dl class="mt-8 space-y-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5 text-sm">
             <div>
                 <dt class="text-[var(--text-muted)]">Status</dt>
-                <dd class="mt-1 font-medium">{{ $order->status?->label() ?? $order->status }}</dd>
+                <dd class="mt-1 font-medium">{{ $statusLabel($current) }}</dd>
             </div>
             <div>
                 <dt class="text-[var(--text-muted)]">Job</dt>
-                <dd class="mt-1">{{ RelataLabels::label('job_type', $order->job_type) }} · qty {{ $order->quantity }}</dd>
+                <dd class="mt-1">{{ $jobType?->name ?? RelataLabels::label('job_type', $order->job_type) }}@if ($usesQuantity) · qty {{ $order->quantity }}@endif</dd>
             </div>
-            @if ($order->fulfillment_preference)
+            @if ($usesPickup && $order->fulfillment_preference)
                 <div>
                     <dt class="text-[var(--text-muted)]">Fulfillment</dt>
                     <dd class="mt-1">{{ $order->fulfillment_preference === 'delivery' ? 'Delivery requested' : 'Collect from shop' }}</dd>
                 </div>
             @endif
-            <div>
-                <dt class="text-[var(--text-muted)]">Requested pickup</dt>
-                <dd class="mt-1">{{ $order->requested_deadline_at ? RelataDate::friendly($order->requested_deadline_at) : 'Not set' }}</dd>
-            </div>
-            <div>
-                <dt class="text-[var(--text-muted)]">Confirmed pickup</dt>
-                <dd class="mt-1">{{ $order->confirmed_deadline_at ? RelataDate::friendly($order->confirmed_deadline_at) : 'Waiting for the shop' }}</dd>
-            </div>
+            @if ($usesPickup)
+                <div>
+                    <dt class="text-[var(--text-muted)]">Requested pickup</dt>
+                    <dd class="mt-1">{{ $order->requested_deadline_at ? RelataDate::friendly($order->requested_deadline_at) : 'Not set' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[var(--text-muted)]">Confirmed pickup</dt>
+                    <dd class="mt-1">{{ $order->confirmed_deadline_at ? RelataDate::friendly($order->confirmed_deadline_at) : 'Waiting for the shop' }}</dd>
+                </div>
+                @if ($order->requested_deadline_at && $order->confirmed_deadline_at && ! $order->requested_deadline_at->equalTo($order->confirmed_deadline_at))
+                    <div class="rounded-lg border border-[var(--border)] px-3 py-2" role="status">
+                        Pickup moved to {{ RelataDate::friendly($order->confirmed_deadline_at) }}
+                    </div>
+                @endif
+            @endif
         </dl>
+
+        @if (! empty($specRows))
+            <dl class="mt-4 space-y-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5 text-sm">
+                @foreach ($specRows as $label => $value)
+                    <div>
+                        <dt class="text-[var(--text-muted)]">{{ $label }}</dt>
+                        <dd class="mt-1 whitespace-pre-line">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        @endif
 
         <dl class="payment-summary mt-6">
             <div class="payment-summary__item">
@@ -188,6 +213,29 @@
                 @endforeach
             </section>
         @endif
+
+        <section class="form-section mt-6 space-y-5">
+            <div>
+                <h2 class="text-sm font-semibold uppercase text-[var(--text-muted)]">Your files</h2>
+                <ul class="mt-3 space-y-3">
+                    @forelse ($customerFiles as $file)
+                        @include('public.orders.partials.tracking-file', ['file' => $file, 'shop' => $shop, 'order' => $order])
+                    @empty
+                        <li class="text-sm text-[var(--text-secondary)]">No files uploaded yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h2 class="text-sm font-semibold uppercase text-[var(--text-muted)]">From the shop</h2>
+                <ul class="mt-3 space-y-3">
+                    @forelse ($sharedFiles as $file)
+                        @include('public.orders.partials.tracking-file', ['file' => $file, 'shop' => $shop, 'order' => $order])
+                    @empty
+                        <li class="text-sm text-[var(--text-secondary)]">The shop has not shared any files.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </section>
     </main>
     <script>
         document.getElementById('copy-momo')?.addEventListener('click', async function () {

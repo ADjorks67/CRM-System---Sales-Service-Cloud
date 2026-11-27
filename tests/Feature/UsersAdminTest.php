@@ -56,21 +56,6 @@ test('platform administrator can create a shop assistant style user', function (
     );
 });
 
-test('legacy crm roles cannot be assigned', function () {
-    $admin = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
-    $role = Role::query()->where('slug', RoleSlug::SalesRepresentative->value)->firstOrFail();
-
-    $this->actingAs($admin)
-        ->post(route('users.store'), [
-            'name' => 'Blocked Legacy',
-            'email' => 'blocked.legacy@example.com',
-            'password' => 'Password1!',
-            'password_confirmation' => 'Password1!',
-            'role_id' => $role->id,
-        ])
-        ->assertSessionHasErrors('role_id');
-});
-
 test('shop owner can create up to two assistants', function () {
     Notification::fake();
 

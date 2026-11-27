@@ -245,7 +245,7 @@ test('order details show a payment summary and route payment work to the payment
     $this->actingAs($owner)
         ->get(route('orders.show', $order).'?tab=payments')
         ->assertOk()
-        ->assertSee('Payment status summary', false)
+        ->assertSee('Payment summary', false)
         ->assertSee(route('payments.record.order', $order), false)
         ->assertDontSee(route('payments.confirm', $payment), false)
         ->assertDontSee('Confirm payment', false);

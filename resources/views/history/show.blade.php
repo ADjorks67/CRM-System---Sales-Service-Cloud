@@ -91,7 +91,7 @@
                         @forelse ($order->payments as $payment)
                             <div class="py-3 first:pt-0 last:pb-0">
                                 <p class="text-sm font-medium">
-                                    GH₵ {{ number_format((float) $payment->amount, 2) }} · {{ $payment->method?->label() }} · {{ $payment->recording_status?->label() }}
+                                    GH₵ {{ number_format((float) $payment->amount, 2) }} · {{ $payment->method?->label() }} · <x-ui.status-badge :status="$payment->recording_status" kind="payment">{{ $payment->recording_status?->label() }}</x-ui.status-badge>
                                 </p>
                                 <p class="mt-1 text-xs text-muted">
                                     {{ RelataDate::friendly($payment->paid_at) }}

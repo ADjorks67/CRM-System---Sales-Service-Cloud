@@ -17,7 +17,7 @@ class ConfirmOrderDeadlineRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'confirmed_deadline_at' => ['required', 'date'],
+            'confirmed_deadline_at' => ['nullable', 'date'],
         ];
     }
 }

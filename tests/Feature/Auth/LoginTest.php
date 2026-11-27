@@ -15,7 +15,7 @@ test('guests see the welcome page at the site root', function () {
 });
 
 test('users can authenticate with valid credentials', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
     ]);
@@ -29,7 +29,7 @@ test('users can authenticate with valid credentials', function () {
 });
 
 test('login fails with invalid password and increments attempts', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
     ]);
@@ -43,7 +43,7 @@ test('login fails with invalid password and increments attempts', function () {
 });
 
 test('account locks after five failed attempts', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
     ]);
@@ -67,7 +67,7 @@ test('account locks after five failed attempts', function () {
 });
 
 test('remember me checkbox is accepted', function () {
-    User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',
         'password' => 'Password1!',
     ]);
@@ -84,7 +84,7 @@ test('remember me checkbox is accepted', function () {
 });
 
 test('authenticated users are redirected away from login', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
 
     $this->actingAs($user)
         ->get(route('login'))
@@ -92,7 +92,7 @@ test('authenticated users are redirected away from login', function () {
 });
 
 test('users can logout', function () {
-    $user = User::factory()->withRole(RoleSlug::SalesRepresentative->value)->create();
+    $user = User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create();
 
     $this->actingAs($user)
         ->post(route('logout'))
@@ -102,7 +102,7 @@ test('users can logout', function () {
 });
 
 test('inactive users cannot sign in', function () {
-    User::factory()->inactive()->withRole(RoleSlug::SalesRepresentative->value)->create([
+    User::factory()->inactive()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'inactive@example.com',
         'password' => 'Password1!',
     ]);

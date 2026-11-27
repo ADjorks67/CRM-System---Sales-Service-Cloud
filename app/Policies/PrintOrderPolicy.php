@@ -28,7 +28,7 @@ class PrintOrderPolicy
 
     public function update(User $user, PrintOrder $printOrder): bool
     {
-        if (! $this->sameTenant($user, $printOrder)) {
+        if (! $this->sameTenant($user, $printOrder) || $this->isClosed($printOrder)) {
             return false;
         }
 
@@ -50,6 +50,10 @@ class PrintOrderPolicy
             return $this->canAccessOrder($user, $printOrder);
         }
 
+        if ($user->hasRole(RoleSlug::SystemAdministrator) && $status === PrintOrderStatus::Confirmed) {
+            return $this->canAccessOrder($user, $printOrder);
+        }
+
         if ((int) $printOrder->assigned_to_user_id !== (int) $user->id) {
             return false;
         }
@@ -64,16 +68,28 @@ class PrintOrderPolicy
 
     public function confirmDeadline(User $user, PrintOrder $printOrder): bool
     {
-        return $this->canAccessOrder($user, $printOrder)
+        return ! $this->isClosed($printOrder)
+            && $this->canAccessOrder($user, $printOrder)
             && ($user->isShopOwner() || $user->hasRole(RoleSlug::ShopAssistant) || $user->hasRole(RoleSlug::BranchManager));
     }
 
     public function confirmPrice(User $user, PrintOrder $printOrder): bool
     {
-        return $this->canAccessOrder($user, $printOrder)
-            && ($user->isShopOwner()
-                || $user->hasRole(RoleSlug::ShopAssistant)
-                || $user->hasRole(RoleSlug::BranchManager));
+        if ($this->isClosed($printOrder) || ! $this->canAccessOrder($user, $printOrder)) {
+            return false;
+        }
+
+        $canConfirmPrice = $user->isShopOwner()
+            || $user->hasRole(RoleSlug::ShopAssistant)
+            || $user->hasRole(RoleSlug::BranchManager)
+            || $user->hasRole(RoleSlug::SystemAdministrator);
+        if (! $canConfirmPrice) {
+            return false;
+        }
+
+        return ! $printOrder->payments()->exists()
+            || $user->isShopOwner()
+            || $user->hasRole(RoleSlug::SystemAdministrator);
     }
 
     public function managePayments(User $user, PrintOrder $printOrder): bool
@@ -114,6 +130,13 @@ class PrintOrderPolicy
             && (int) $user->branch_id === (int) $printOrder->branch_id;
     }
 
+    public function reopen(User $user, PrintOrder $printOrder): bool
+    {
+        return $this->sameTenant($user, $printOrder)
+            && $this->isClosed($printOrder)
+            && ($user->isShopOwner() || $user->hasRole(RoleSlug::SystemAdministrator));
+    }
+
     private function canAccessOrder(User $user, PrintOrder $printOrder): bool
     {
         if (! $this->sameTenant($user, $printOrder)) {
@@ -145,5 +168,10 @@ class PrintOrderPolicy
     {
         return $user->company_id !== null
             && (int) $user->company_id === (int) $printOrder->tenant_id;
+    }
+
+    private function isClosed(PrintOrder $printOrder): bool
+    {
+        return in_array($printOrder->status, [PrintOrderStatus::Completed, PrintOrderStatus::Cancelled], true);
     }
 }

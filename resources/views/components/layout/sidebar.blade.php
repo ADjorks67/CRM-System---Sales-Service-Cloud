@@ -61,23 +61,13 @@
                 $isShopAssistant && ! $hasGrowth ? ['label' => 'Settings', 'route' => 'account.settings.edit', 'match' => 'account.settings.*', 'icon' => 'settings'] : null,
             ])),
         ]
-        : [
-            'Sales' => [
-                ['label' => 'Leads', 'route' => 'leads.index', 'match' => 'leads.*', 'icon' => 'leads'],
-                ['label' => 'Accounts', 'route' => 'accounts.index', 'match' => 'accounts.*', 'icon' => 'accounts'],
-                ['label' => 'Contacts', 'route' => 'contacts.index', 'match' => 'contacts.*', 'icon' => 'contacts'],
-                ['label' => 'Opportunities', 'route' => 'opportunities.index', 'match' => 'opportunities.*', 'icon' => 'opportunities'],
-            ],
-            'Service' => [
-                ['label' => 'Cases', 'route' => 'cases.index', 'match' => 'cases.*', 'icon' => 'cases'],
-                ['label' => 'Tasks', 'route' => 'tasks.index', 'match' => 'tasks.*', 'icon' => 'tasks'],
-                ['label' => 'Calendar', 'route' => 'calendar.index', 'match' => ['calendar.*', 'events.*'], 'icon' => 'calendar'],
-            ],
-            'Analytics' => [
-                ['label' => 'Reports', 'route' => 'reports.index', 'match' => ['reports.*', 'saved-reports.*', 'subscriptions.*'], 'icon' => 'reports'],
-                ['label' => 'Dashboards', 'route' => 'dashboards.index', 'match' => 'dashboards.*', 'icon' => 'dashboards'],
-            ],
-        ];
+        : ($user?->isPlatformAdmin()
+            ? [
+                'Platform' => [
+                    ['label' => 'Companies', 'route' => 'platform.companies.index', 'match' => 'platform.*', 'icon' => 'accounts'],
+                ],
+            ]
+            : []);
 
     $isActive = function (array|string $match): bool {
         foreach ((array) $match as $pattern) {
@@ -89,7 +79,6 @@
         return false;
     };
 
-    $openTaskCount = $openTaskCount ?? 0;
 @endphp
 
 <aside
@@ -150,9 +139,6 @@
                                 @if (! empty($item['growth']))
                                     <span class="nav-count" title="Growth plan">Growth</span>
                                 @endif
-                                @if (! $isRelataShop && $item['icon'] === 'tasks' && $openTaskCount > 0)
-                                    <span class="nav-count">{{ $openTaskCount }}</span>
-                                @endif
                             </a>
                         </li>
                     @endforeach
@@ -162,7 +148,7 @@
     </nav>
 
     <div class="sidebar-footer">
-        <span>{{ $isRelataShop ? 'Relata' : 'Enterprise CRM' }}</span>
+        <span>Relata</span>
     </div>
 </aside>
 

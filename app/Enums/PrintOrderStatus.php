@@ -18,11 +18,10 @@ enum PrintOrderStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::NewRequest => 'New request',
-            self::UnderReview => 'Under review',
-            self::NeedsInformation => 'Needs information',
-            self::AwaitingApproval => 'Awaiting approval',
-            self::Confirmed => 'Confirmed',
+            self::NewRequest, self::UnderReview => 'New',
+            self::NeedsInformation => 'Awaiting Customer',
+            self::AwaitingApproval => 'Design & Proof',
+            self::Confirmed => 'Accepted',
             self::Production => 'In production',
             self::ReadyForCollection => 'Ready for collection',
             self::Completed => 'Completed',

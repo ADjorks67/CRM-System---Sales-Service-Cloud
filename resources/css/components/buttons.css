@@ -58,41 +58,74 @@
     }
 
     .btn-primary,
-    .crm-btn-primary,
-    .crm-btn-success {
-        --btn-fg: var(--on-accent);
-        background-color: var(--accent);
-        border-color: var(--accent);
+    .crm-btn-primary {
+        --btn-fg: var(--text);
+        background-color: var(--surface-raised);
+        border-color: var(--border);
         color: var(--btn-fg);
     }
 
     .btn-primary:hover,
-    .crm-btn-primary:hover,
-    .crm-btn-success:hover {
-        background-color: var(--accent-hover);
-        border-color: var(--accent-hover);
+    .crm-btn-primary:hover {
+        background-color: var(--surface-hover);
+        border-color: var(--border);
     }
 
     .btn-primary:active,
-    .crm-btn-primary:active,
+    .crm-btn-primary:active {
+        background-color: var(--surface-hover);
+        border-color: var(--border);
+    }
+
+    .btn-new-order,
+    .btn-new-order:hover {
+        --btn-fg: var(--on-primary);
+        background-color: var(--button-primary);
+        border-color: var(--button-primary);
+        color: var(--btn-fg);
+    }
+
+    .btn-new-order:hover {
+        background-color: var(--button-primary-hover);
+        border-color: var(--button-primary-hover);
+    }
+
+    .crm-btn-success {
+        --btn-fg: var(--on-success);
+        background-color: var(--success);
+        border-color: var(--success);
+        color: var(--btn-fg);
+    }
+
+    .crm-btn-success:hover {
+        background-color: var(--success-hover, var(--success));
+        border-color: var(--success-hover, var(--success));
+    }
+
     .crm-btn-success:active {
-        background-color: var(--accent-pressed, var(--accent-hover));
-        border-color: var(--accent-pressed, var(--accent-hover));
+        background-color: var(--success-pressed, var(--success-hover, var(--success)));
+        border-color: var(--success-pressed, var(--success-hover, var(--success)));
+    }
+
+    .btn-new-order:active {
+        background-color: var(--button-primary-pressed);
+        border-color: var(--button-primary-pressed);
     }
 
     .btn-secondary,
     .crm-btn-secondary,
     .crm-btn-violet {
-        --btn-fg: var(--accent);
-        background-color: transparent;
-        border-color: var(--accent);
+        --btn-fg: var(--text);
+        background-color: var(--surface);
+        border-color: var(--border);
         color: var(--btn-fg);
     }
 
     .btn-secondary:hover,
     .crm-btn-secondary:hover,
     .crm-btn-violet:hover {
-        background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+        background-color: var(--surface-raised);
+        border-color: var(--accent);
     }
 
     .btn-ghost,
@@ -136,8 +169,8 @@
 
     .btn-icon:hover {
         background-color: var(--surface-raised);
-        border-color: var(--accent);
-        color: var(--accent);
+        border-color: var(--border);
+        color: var(--text);
     }
 
     .btn:active,
@@ -169,7 +202,7 @@
     .crm-btn-danger:focus-visible,
     .crm-btn-ghost:focus-visible,
     .crm-btn-success:focus-visible {
-        outline: 3px solid var(--focus-ring);
+        outline: 2px solid var(--focus-ring);
         outline-offset: 2px;
         box-shadow: 0 0 0 2px var(--bg);
     }

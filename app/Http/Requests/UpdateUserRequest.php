@@ -66,13 +66,6 @@ class UpdateUserRequest extends FormRequest
                     $validator->errors()->add('role_id', 'That role is not available for Relata staff.');
                 }
             }
-
-            if ($actor->isPlatformAdmin()) {
-                $slug = RoleSlug::tryFrom((string) $role->slug);
-                if ($slug?->isLegacyCrmRole()) {
-                    $validator->errors()->add('role_id', 'Legacy CRM roles are no longer assignable.');
-                }
-            }
         });
     }
 }

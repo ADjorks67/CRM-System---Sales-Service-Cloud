@@ -21,7 +21,7 @@
                     <div class="min-w-0">
                         <a class="font-medium text-primary hover:underline" href="{{ route('payments.record.order', $order) }}">{{ $order->reference ?: '#'.$order->id }}</a>
                         <p class="mt-1 truncate text-sm text-secondary">{{ $order->customer?->name ?: 'Customer' }} · {{ $order->job_type ?: 'Print job' }}</p>
-                        <p class="mt-1 text-xs text-muted">{{ $order->branch?->name ?: 'Main shop' }} · {{ $order->status?->label() }}</p>
+                        <p class="mt-1 text-xs text-muted">{{ $order->branch?->name ?: 'Main shop' }} · <x-ui.status-badge :status="$order->status" /></p>
                     </div>
                     <div class="flex items-center gap-4">
                         <p class="text-right text-sm"><span class="block text-xs text-muted">Balance due</span><span class="font-medium tabular-nums">GH₵ {{ $order->balanceDue() }}</span></p>

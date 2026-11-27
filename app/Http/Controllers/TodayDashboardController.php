@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class TodayDashboardController extends Controller
@@ -37,9 +38,10 @@ class TodayDashboardController extends Controller
             return redirect()->route('growth.cashier');
         }
 
-        $todayStart = Carbon::today();
-        $todayEnd = Carbon::today()->endOfDay();
-        $upcomingEnd = Carbon::today()->addDays(7)->endOfDay();
+        $todayStart = Carbon::now('Africa/Accra')->startOfDay();
+        $todayEnd = $todayStart->copy()->endOfDay();
+        $upcomingStart = $todayStart->copy()->addDay();
+        $upcomingEnd = $todayStart->copy()->addDays(7)->endOfDay();
         $branchId = $user?->hasRole(RoleSlug::BranchManager)
             ? $user->branch_id
             : ($user?->isShopOwner() ? session(BranchSwitchController::SESSION_KEY) : null);
@@ -54,8 +56,13 @@ class TodayDashboardController extends Controller
             return $query;
         };
 
+        $activeStatuses = [
+            PrintOrderStatus::Completed->value,
+            PrintOrderStatus::Cancelled->value,
+        ];
+
         $dueToday = $scoped(PrintOrder::query())
-            ->with('customer')
+            ->whereNotIn('status', $activeStatuses)
             ->where(function ($q) use ($todayStart, $todayEnd): void {
                 $q->whereBetween('confirmed_deadline_at', [$todayStart, $todayEnd])
                     ->orWhere(function ($inner) use ($todayStart, $todayEnd): void {
@@ -63,17 +70,10 @@ class TodayDashboardController extends Controller
                             ->whereBetween('requested_deadline_at', [$todayStart, $todayEnd]);
                     });
             })
-            ->orderBy('confirmed_deadline_at')
-            ->orderBy('requested_deadline_at')
-            ->limit(25)
-            ->get();
+            ->count();
 
         $overdue = $scoped(PrintOrder::query())
-            ->with('customer')
-            ->whereNotIn('status', [
-                PrintOrderStatus::Completed->value,
-                PrintOrderStatus::Cancelled->value,
-            ])
+            ->whereNotIn('status', $activeStatuses)
             ->where(function ($q) use ($todayStart): void {
                 $q->where('confirmed_deadline_at', '<', $todayStart)
                     ->orWhere(function ($inner) use ($todayStart): void {
@@ -81,75 +81,44 @@ class TodayDashboardController extends Controller
                             ->where('requested_deadline_at', '<', $todayStart);
                     });
             })
-            ->orderBy('confirmed_deadline_at')
-            ->limit(25)
-            ->get();
+            ->count();
 
         $upcoming = $scoped(PrintOrder::query())
-            ->with('customer')
-            ->whereNotIn('status', [
-                PrintOrderStatus::Completed->value,
-                PrintOrderStatus::Cancelled->value,
-            ])
-            ->where(function ($q) use ($todayEnd, $upcomingEnd): void {
-                $q->whereBetween('confirmed_deadline_at', [$todayEnd, $upcomingEnd])
-                    ->orWhere(function ($inner) use ($todayEnd, $upcomingEnd): void {
+            ->whereNotIn('status', $activeStatuses)
+            ->where(function ($q) use ($upcomingStart, $upcomingEnd): void {
+                $q->whereBetween('confirmed_deadline_at', [$upcomingStart, $upcomingEnd])
+                    ->orWhere(function ($inner) use ($upcomingStart, $upcomingEnd): void {
                         $inner->whereNull('confirmed_deadline_at')
-                            ->whereBetween('requested_deadline_at', [$todayEnd, $upcomingEnd]);
+                            ->whereBetween('requested_deadline_at', [$upcomingStart, $upcomingEnd]);
                     });
             })
-            ->orderBy('confirmed_deadline_at')
-            ->limit(25)
-            ->get();
+            ->count();
 
         $awaitingCustomer = $scoped(PrintOrder::query())
-            ->with('customer')
-            ->whereIn('status', [
-                PrintOrderStatus::NeedsInformation->value,
-                PrintOrderStatus::AwaitingApproval->value,
-            ])
-            ->latest()
-            ->limit(25)
-            ->get();
+            ->where('status', PrintOrderStatus::NeedsInformation->value)
+            ->count();
 
         $inProduction = $scoped(PrintOrder::query())
-            ->with('customer')
             ->where('status', PrintOrderStatus::Production)
-            ->latest()
-            ->limit(25)
-            ->get();
+            ->count();
 
         $ready = $scoped(PrintOrder::query())
-            ->with('customer')
             ->where('status', PrintOrderStatus::ReadyForCollection)
-            ->latest()
-            ->limit(25)
-            ->get();
+            ->count();
 
-        $outstanding = $scoped(PrintOrder::query())
-            ->with('customer')
-            ->whereIn('payment_status', ['unpaid', 'partial'])
+        $outstandingCount = $scoped(PrintOrder::query())
+            ->where('status', '!=', PrintOrderStatus::Cancelled->value)
             ->whereNotNull('quoted_amount')
-            ->where('quoted_amount', '>', 0)
-            ->orderByDesc('quoted_amount')
-            ->limit(25)
-            ->get();
+            ->whereColumn('quoted_amount', '>', 'amount_paid')
+            ->count();
 
-        $recent = $scoped(PrintOrder::query())
-            ->with('customer')
-            ->latest()
-            ->limit(10)
-            ->get();
-
-        $quotedRows = $scoped(PrintOrder::query())
+        $quotedTotal = (float) $scoped(PrintOrder::query())
             ->whereNotNull('quoted_amount')
-            ->get(['quoted_amount', 'amount_paid']);
-
-        $quotedTotal = (float) $quotedRows->sum(fn ($row) => (float) $row->quoted_amount);
+            ->sum('quoted_amount');
         $receivedTotal = (float) $scoped(PrintOrder::query())->sum('amount_paid');
-        $outstandingTotal = (float) $quotedRows->sum(
-            fn ($row) => max(0, (float) $row->quoted_amount - (float) $row->amount_paid)
-        );
+        $outstandingTotal = (float) $scoped(PrintOrder::query())
+            ->whereNotNull('quoted_amount')
+            ->sum(DB::raw('CASE WHEN quoted_amount > amount_paid THEN quoted_amount - amount_paid ELSE 0 END'));
 
         $moneyMetrics = [
             'quoted' => $quotedTotal,
@@ -168,20 +137,22 @@ class TodayDashboardController extends Controller
             'hours' => OpeningHours::isConfigured($settings),
             'payment' => filled($settings['momo_number'] ?? null),
             'prices' => $hasPrices,
+            'poster' => filled($company?->slug),
         ];
+
+        $setupCompletedCount = count(array_filter($checklist));
 
         $reminderQuery = CustomerReminder::query()
             ->with('customer')
             ->whereNull('completed_at')
-            ->where(function ($q) use ($todayEnd): void {
-                $q->whereNull('due_at')->orWhere('due_at', '<=', $todayEnd);
+            ->where(function (Builder $query) use ($todayEnd): void {
+                $query->whereNull('due_at')->orWhere('due_at', '<=', $todayEnd);
             })
             ->orderBy('due_at')
             ->limit(25);
         if ($branchId !== null) {
-            $reminderQuery->whereHas('customer.printOrders', fn ($q) => $q->where('branch_id', $branchId));
+            $reminderQuery->whereHas('customer.printOrders', fn (Builder $query) => $query->where('branch_id', $branchId));
         }
-        $reminders = $reminderQuery->get();
 
         return view('today.index', [
             'dueToday' => $dueToday,
@@ -190,12 +161,16 @@ class TodayDashboardController extends Controller
             'awaitingCustomer' => $awaitingCustomer,
             'inProduction' => $inProduction,
             'ready' => $ready,
-            'outstanding' => $outstanding,
-            'recent' => $recent,
-            'reminders' => $reminders,
             'money' => $moneyMetrics,
-            'newRequestCount' => $scoped(PrintOrder::query())->where('status', PrintOrderStatus::NewRequest)->count(),
+            'newRequestCount' => $scoped(PrintOrder::query())->whereIn('status', [
+                PrintOrderStatus::NewRequest->value,
+                PrintOrderStatus::UnderReview->value,
+            ])->count(),
+            'outstandingCount' => $outstandingCount,
+            'setupCompletedCount' => $setupCompletedCount,
+            'setupTotalCount' => count($checklist),
             'checklist' => $checklist,
+            'reminders' => $reminderQuery->get(),
             'orderUrl' => $company?->slug ? route('public.orders.create', $company->slug) : null,
         ]);
     }

@@ -168,9 +168,27 @@
         <x-form-field name="block_phone" label="Block phone number" help="Normalised and blocked from new public orders" />
         <button class="btn btn-primary" type="submit">Save settings</button>
     </form>
-    <div class="mt-8">
+    <div class="mt-8 flex flex-wrap gap-x-6 gap-y-2">
         <a class="text-accent underline" href="{{ route('price-list.edit') }}">Edit price list</a>
+        <a class="text-accent underline" href="{{ route('shop.job-types.index') }}">Manage job types</a>
     </div>
+
+    <section class="form-section mt-8 max-w-2xl" aria-labelledby="job-types-heading">
+        <h2 id="job-types-heading" class="text-sm font-semibold uppercase tracking-wide text-muted">Job types</h2>
+        <p class="mt-1 text-sm text-secondary">The questions customers see on your public order form depend on the job type.</p>
+        <ul class="mt-3 divide-y divide-border text-sm">
+            @foreach ($jobTypeList as $jt)
+                <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>
+                        {{ $jt->name }}
+                        <span class="text-xs text-muted">· {{ $jt->is_active ? 'Shown on order form' : 'Hidden from order form' }}</span>
+                    </span>
+                    <a class="text-accent underline" href="{{ route('shop.job-types.edit', $jt) }}">Edit</a>
+                </li>
+            @endforeach
+        </ul>
+        <a class="btn btn-secondary mt-3" href="{{ route('shop.job-types.create') }}">New job type</a>
+    </section>
     @if ($blockedPhones->isNotEmpty())
         <h2 class="mt-8 text-sm font-semibold uppercase text-muted">Blocked phones</h2>
         <ul class="mt-2 text-sm">@foreach ($blockedPhones as $row)<li>{{ $row->phone_normalized }}</li>@endforeach</ul>

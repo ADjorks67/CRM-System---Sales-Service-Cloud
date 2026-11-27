@@ -2,9 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Contact;
+use App\Models\Customer;
 use App\Models\GdprAudit;
-use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +12,7 @@ use InvalidArgumentException;
 class PersonalDataAnonymizeService
 {
     /**
-     * Anonymize PII while preserving row IDs for related history [NFR-SEC-005].
+     * Anonymize PII while preserving row IDs for related history.
      */
     public function anonymize(string $subjectType, int $subjectId, User $admin): Model
     {
@@ -21,8 +20,7 @@ class PersonalDataAnonymizeService
             $subject = $this->resolve($subjectType, $subjectId);
 
             match ($subjectType) {
-                'contact' => $this->anonymizeContact($subject),
-                'lead' => $this->anonymizeLead($subject),
+                'customer' => $this->anonymizeCustomer($subject),
                 'user' => $this->anonymizeUser($subject, $admin),
                 default => throw new InvalidArgumentException("Unsupported subject type [{$subjectType}]."),
             };
@@ -39,60 +37,16 @@ class PersonalDataAnonymizeService
         });
     }
 
-    private function anonymizeContact(Contact $contact): void
+    private function anonymizeCustomer(Customer $customer): void
     {
-        $token = 'anon-'.$contact->id;
+        $token = 'anon-'.$customer->id;
 
-        $contact->forceFill([
-            'salutation' => null,
-            'first_name' => 'Anonymized',
-            'middle_name' => null,
-            'last_name' => $token,
-            'title' => null,
-            'department' => null,
-            'phone' => null,
-            'mobile' => null,
-            'home_phone' => null,
-            'other_phone' => null,
+        $customer->forceFill([
+            'name' => 'Anonymized Customer '.$token,
+            'phone' => $token,
+            'phone_normalized' => $token,
             'email' => $token.'@anonymized.invalid',
-            'fax' => null,
-            'assistant' => null,
-            'asst_phone' => null,
-            'mailing_street' => null,
-            'mailing_city' => null,
-            'mailing_state' => null,
-            'mailing_postal_code' => null,
-            'mailing_country' => null,
-            'other_street' => null,
-            'other_city' => null,
-            'other_state' => null,
-            'other_postal_code' => null,
-            'other_country' => null,
-            'birthdate' => null,
-            'description' => null,
-        ])->save();
-    }
-
-    private function anonymizeLead(Lead $lead): void
-    {
-        $token = 'anon-'.$lead->id;
-
-        $lead->forceFill([
-            'salutation' => null,
-            'first_name' => 'Anonymized',
-            'last_name' => $token,
-            'company' => 'Anonymized',
-            'title' => null,
-            'email' => $token.'@anonymized.invalid',
-            'phone' => null,
-            'mobile' => null,
-            'website' => null,
-            'street' => null,
-            'city' => null,
-            'state' => null,
-            'postal_code' => null,
-            'country' => null,
-            'description' => null,
+            'notes' => null,
         ])->save();
     }
 
@@ -116,8 +70,7 @@ class PersonalDataAnonymizeService
     private function resolve(string $subjectType, int $subjectId): Model
     {
         return match ($subjectType) {
-            'contact' => Contact::query()->findOrFail($subjectId),
-            'lead' => Lead::query()->findOrFail($subjectId),
+            'customer' => Customer::query()->findOrFail($subjectId),
             'user' => User::query()->findOrFail($subjectId),
             default => throw new InvalidArgumentException("Unsupported subject type [{$subjectType}]."),
         };
