@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 class ForgotPasswordController extends Controller
@@ -17,10 +18,14 @@ class ForgotPasswordController extends Controller
 
     public function store(ForgotPasswordRequest $request): RedirectResponse
     {
-        $status = Password::sendResetLink($request->only('email'));
+        $key = 'password-email|'.strtolower($request->string('email')->toString()).'|'.$request->ip();
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('success', __($status))
-            : back()->withErrors(['email' => __($status)]);
+        if (! RateLimiter::tooManyAttempts($key, 5)) {
+            RateLimiter::hit($key, 3600);
+
+            Password::sendResetLink($request->only('email'));
+        }
+
+        return back()->with('success', __(Password::RESET_LINK_SENT));
     }
 }

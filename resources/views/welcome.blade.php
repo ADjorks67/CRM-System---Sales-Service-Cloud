@@ -1,7 +1,10 @@
 @php
     $registerUrl = route('register.shop');
     $loginUrl = route('login');
-    $contactEmail = config('relata.contact_email');
+    $relataContact = config('relata.contact');
+    $contactEmail = $relataContact['email'] ?? null;
+    $contactWhatsapp = preg_replace('/\D+/', '', (string) ($relataContact['whatsapp'] ?? ''));
+    $contactConfigured = filled($contactEmail) || filled($contactWhatsapp);
     $features = [
         [
             'title' => 'Customer Order Requests',
@@ -75,7 +78,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ config('app.name', 'Relata') }} — CRM for printing shops in Ghana</title>
     <meta name="description" content="Relata helps printing shops manage customers, orders, artwork, deadlines, payments, and collections in one place.">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
@@ -288,22 +291,48 @@
         </section>
 
         <section id="contact" class="section section-anchor" aria-labelledby="contact-heading">
-            <div class="wrap contact-grid">
-                <div>
-                    <p class="eyebrow">Contact</p>
-                    <h2 id="contact-heading">Talk to us about Relata for your shop</h2>
-                    <p class="section-lead">Printing-shop owners can enquire about Relata, Starter access, or Growth updates. We do not publish invented phone numbers or addresses here.</p>
-                </div>
-                <div class="contact-panel">
-                    @if (filled($contactEmail))
-                        <p>Email us at</p>
-                        <a class="contact-email" href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>
-                        <p class="helper">Tell us your shop name, city, and what you print most often.</p>
-                    @else
-                        <p class="config-note">Contact email is not configured yet. Set <code>RELATA_CONTACT_EMAIL</code> in the environment to show a real inbox on this page.</p>
+            <div class="wrap">
+                <p class="eyebrow">Contact</p>
+                <h2 id="contact-heading">Talk to us</h2>
+                <p class="section-lead">Questions about Relata, or want to try it in your print shop? We're based in Accra and reply on WhatsApp fastest.</p>
+
+                @if ($contactConfigured)
+                    <div class="contact-cards">
+                        @if (filled($contactWhatsapp))
+                            <div class="contact-card">
+                                <h3>WhatsApp</h3>
+                                <p>The fastest way to reach us — message us directly and we'll reply soon.</p>
+                                <a class="btn btn-primary" href="https://wa.me/{{ $contactWhatsapp }}?text={{ rawurlencode("Hi, I'd like to know more about Relata.") }}" target="_blank" rel="noopener">Message us on WhatsApp</a>
+                            </div>
+                        @endif
+                        @if (filled($contactEmail))
+                            <div class="contact-card">
+                                <h3>Email</h3>
+                                <p>Prefer email? Send us a message and we'll get back to you.</p>
+                                <a class="btn btn-secondary" href="#" data-relata-email
+                                   data-email-user="{{ \Illuminate\Support\Str::before($contactEmail, '@') }}"
+                                   data-email-domain="{{ \Illuminate\Support\Str::after($contactEmail, '@') }}">Email us</a>
+                                <noscript><p class="helper">Email needs JavaScript — please message us on WhatsApp instead.</p></noscript>
+                            </div>
+                        @endif
+                    </div>
+                    <script>
+                        (function () {
+                            document.querySelectorAll('a[data-relata-email]').forEach(function (link) {
+                                link.addEventListener('click', function (event) {
+                                    event.preventDefault();
+                                    var address = link.dataset.emailUser + '@' + link.dataset.emailDomain;
+                                    window.location.href = 'mail' + 'to:' + address;
+                                });
+                            });
+                        })();
+                    </script>
+                @else
+                    <div class="contact-panel">
+                        <p class="config-note">Contact details are not configured yet. Set <code>RELATA_SUPPORT_EMAIL</code> or <code>RELATA_WHATSAPP</code> in the environment to show them on this page.</p>
                         <a class="btn btn-secondary" href="{{ $registerUrl }}">Create your shop account</a>
-                    @endif
-                </div>
+                    </div>
+                @endif
             </div>
         </section>
     </main>
@@ -334,11 +363,12 @@
                     <li><a href="{{ route('legal.privacy') }}">Privacy</a></li>
                     <li><a href="{{ route('legal.terms') }}">Terms</a></li>
                     <li><a href="{{ route('legal.data-requests') }}">Data requests</a></li>
+                    <li><a href="#contact">Contact</a></li>
                 </ul>
             </div>
         </div>
         <div class="wrap footer-bottom">
-            <p>&copy; {{ now()->year }} Relata. Built for printing shops in Ghana.</p>
+            <p>&copy; {{ now()->year }} {{ config('app.name', 'Relata') }} · Accra, Ghana</p>
         </div>
     </footer>
 </body>

@@ -10,6 +10,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
 use App\Services\Orders\OrderArtworkService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class OrderArtworkController extends Controller
@@ -34,6 +35,40 @@ class OrderArtworkController extends Controller
         return redirect()
             ->to(route('orders.show', $order).'#files')
             ->with('success', 'Artwork uploaded.');
+    }
+
+    public function updateVoiceNoteSummary(
+        Request $request,
+        PrintOrder $order,
+        OrderFile $file,
+    ): RedirectResponse {
+        abort_unless((int) $file->print_order_id === (int) $order->id, 404);
+        abort_unless((int) $file->tenant_id === (int) $order->tenant_id, 404);
+        abort_unless($file->kind === 'voice_note', 404);
+        $this->authorize('accessVoiceNote', $order);
+
+        $data = $request->validate([
+            'voice_note_summary' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($request, $order, $data): void {
+            $order->forceFill([
+                'voice_note_summary' => $data['voice_note_summary'] ?? null,
+            ])->save();
+
+            OrderStatusHistory::query()->create([
+                'tenant_id' => $order->tenant_id,
+                'print_order_id' => $order->id,
+                'from_status' => $order->status,
+                'to_status' => $order->status,
+                'changed_by_user_id' => $request->user()->id,
+                'note' => 'Voice note summary updated',
+            ]);
+        });
+
+        return redirect()
+            ->to(route('orders.show', $order).'#files')
+            ->with('success', 'Voice note summary saved.');
     }
 
     public function updateVisibility(

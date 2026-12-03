@@ -75,7 +75,7 @@
 
             <label class="mb-5 flex items-start gap-2 text-sm text-text">
                 <input type="checkbox" name="consent" value="1" class="mt-1" @checked(old('consent')) required>
-                <span>I agree to the Terms and Privacy Notice for Relata shop accounts.</span>
+                <span>I agree to the <a href="{{ route('legal.terms') }}" class="text-accent underline" target="_blank" rel="noopener">Terms</a> and <a href="{{ route('legal.privacy') }}" class="text-accent underline" target="_blank" rel="noopener">Privacy Policy</a> for Relata shop accounts.</span>
             </label>
             @error('consent')
                 <p class="mb-5 text-sm text-error">{{ $message }}</p>

@@ -8,9 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Models\OrderPayment;
 use App\Models\OrderProof;
 use App\Models\PrintOrder;
+use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\Growth\GrowthDashboardService;
 use App\Services\Insights\ShopInsightsService;
+use App\Support\CsvFormula;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -20,6 +23,7 @@ class GrowthDashboardController extends Controller
     public function __construct(
         private readonly EntitlementService $entitlements,
         private readonly GrowthDashboardService $dashboards,
+        private readonly ActiveBranch $activeBranch,
     ) {}
 
     public function owner(Request $request): View
@@ -97,6 +101,8 @@ class GrowthDashboardController extends Controller
         if ($user->hasRole(RoleSlug::Cashier) && ! $user->isShopOwner()) {
             abort_if($user->branch_id === null, 403);
             $branchId = (int) $user->branch_id;
+        } elseif ($user->isShopOwner()) {
+            $branchId = $this->activeBranch->idFor($user);
         }
 
         $summary = $insights->forShop($company, 'week', null, null, $branchId);
@@ -129,9 +135,7 @@ class GrowthDashboardController extends Controller
         );
 
         $ordersQuery = PrintOrder::query()->with('customer')->latest()->limit(500);
-        if ($user->hasRole(RoleSlug::BranchManager) && ! $user->isShopOwner()) {
-            $ordersQuery->where('branch_id', $user->branch_id);
-        }
+        $this->activeBranch->applyToOrders($ordersQuery, $this->exportBranchId($user), (int) $user->company_id);
 
         $csv = $this->dashboards->ordersToCsv($ordersQuery->get());
 
@@ -153,12 +157,11 @@ class GrowthDashboardController extends Controller
 
         $proofsQuery = OrderProof::query()
             ->with('printOrder')
+            ->whereHas('printOrder', function ($q) use ($user): void {
+                $this->activeBranch->applyToOrders($q, $this->exportBranchId($user), (int) $user->company_id);
+            })
             ->latest()
             ->limit(500);
-
-        if ($user->hasRole(RoleSlug::BranchManager) && ! $user->isShopOwner()) {
-            $proofsQuery->whereHas('printOrder', fn ($q) => $q->where('branch_id', $user->branch_id));
-        }
 
         $proofs = $proofsQuery->get();
 
@@ -174,12 +177,21 @@ class GrowthDashboardController extends Controller
         }
 
         $csv = collect($rows)
-            ->map(fn (array $row) => collect($row)->map(fn ($v) => '"'.str_replace('"', '""', (string) $v).'"')->implode(','))
+            ->map(fn (array $row) => collect($row)->map(fn ($v) => '"'.str_replace('"', '""', CsvFormula::cell($v)).'"')->implode(','))
             ->implode("\n");
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="proof-approvals.csv"',
         ]);
+    }
+
+    private function exportBranchId(User $user): ?int
+    {
+        if ($user->hasRole(RoleSlug::BranchManager) && ! $user->isShopOwner()) {
+            return $user->branch_id !== null ? (int) $user->branch_id : null;
+        }
+
+        return $user->isShopOwner() ? $this->activeBranch->idFor($user) : null;
     }
 }

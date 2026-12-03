@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\PrintOrderStatus;
 use App\Enums\RoleSlug;
-use App\Http\Controllers\Branches\BranchSwitchController;
 use App\Models\CustomerReminder;
 use App\Models\PriceListItem;
 use App\Models\PrintOrder;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\OpeningHours;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +19,7 @@ use Illuminate\View\View;
 
 class TodayDashboardController extends Controller
 {
-    public function __invoke(Request $request, EntitlementService $entitlements): View|RedirectResponse
+    public function __invoke(Request $request, EntitlementService $entitlements, ActiveBranch $activeBranch): View|RedirectResponse
     {
         $user = $request->user();
         if ($user?->hasRole(RoleSlug::Designer)) {
@@ -42,15 +42,14 @@ class TodayDashboardController extends Controller
         $todayEnd = $todayStart->copy()->endOfDay();
         $upcomingStart = $todayStart->copy()->addDay();
         $upcomingEnd = $todayStart->copy()->addDays(7)->endOfDay();
-        $branchId = $user?->hasRole(RoleSlug::BranchManager)
-            ? $user->branch_id
-            : ($user?->isShopOwner() ? session(BranchSwitchController::SESSION_KEY) : null);
+        $branchId = $user ? $activeBranch->idFor($user) : null;
 
         abort_if($user?->hasRole(RoleSlug::BranchManager) && $branchId === null, 403);
 
-        $scoped = function (Builder $query) use ($branchId): Builder {
-            if ($branchId) {
-                $query->where('branch_id', (int) $branchId);
+        $tenantId = (int) ($user?->company_id ?? 0);
+        $scoped = function (Builder $query) use ($activeBranch, $branchId, $tenantId): Builder {
+            if ($tenantId !== 0) {
+                $activeBranch->applyToOrders($query, $branchId, $tenantId);
             }
 
             return $query;

@@ -27,6 +27,8 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'is_active' => true,
             'must_change_password' => false,
+            'accepted_terms_version' => config('relata.legal.terms.version'),
+            'accepted_terms_at' => now(),
             'failed_login_attempts' => 0,
             'locked_until' => null,
             'role_id' => null,

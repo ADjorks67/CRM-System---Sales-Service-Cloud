@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['company_id', 'branch_id', 'name', 'email', 'password', 'role_id', 'is_active', 'failed_login_attempts', 'locked_until', 'mfa_enabled', 'must_change_password'])]
+#[Fillable(['company_id', 'branch_id', 'name', 'email', 'password', 'role_id', 'is_active', 'can_decide_payments', 'can_reverse_payments', 'failed_login_attempts', 'locked_until', 'mfa_enabled', 'must_change_password', 'signature_path', 'accepted_terms_version', 'accepted_terms_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -35,9 +35,12 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'can_decide_payments' => 'boolean',
+            'can_reverse_payments' => 'boolean',
             'mfa_enabled' => 'boolean',
             'must_change_password' => 'boolean',
             'locked_until' => 'datetime',
+            'accepted_terms_at' => 'datetime',
             'failed_login_attempts' => 'integer',
         ];
     }
@@ -87,6 +90,23 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isShopAssistant(): bool
     {
         return $this->company_id !== null && $this->hasRole(RoleSlug::ShopAssistant);
+    }
+
+    /**
+     * Roles allowed to keep a receipt signature: owner, branch
+     * manager and cashier. Assistants and other roles are refused.
+     */
+    public function canSignReceipts(): bool
+    {
+        if ($this->company_id === null) {
+            return false;
+        }
+
+        return in_array($this->role?->slug, [
+            RoleSlug::ShopOwner->value,
+            RoleSlug::BranchManager->value,
+            RoleSlug::Cashier->value,
+        ], true);
     }
 
     public function hasPermission(string $permission): bool

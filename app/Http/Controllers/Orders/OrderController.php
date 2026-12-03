@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Orders;
 
 use App\Enums\PrintOrderStatus;
 use App\Enums\RoleSlug;
-use App\Http\Controllers\Branches\BranchSwitchController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Orders\AcceptOrderRequest;
 use App\Http\Requests\Orders\ConfirmOrderDeadlineRequest;
@@ -21,8 +20,11 @@ use App\Services\JobTypes\JobTypeCatalog;
 use App\Services\Messaging\WhatsAppLinkBuilder;
 use App\Services\Orders\DepositGateService;
 use App\Services\Orders\OrderArtworkService;
+use App\Services\Orders\OrderCustomerViewService;
 use App\Services\Orders\OrderWorkflowService;
+use App\Services\Receipts\OrderReceiptService;
 use App\Support\RelataLabels;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +39,8 @@ class OrderController extends Controller
         private readonly OrderWorkflowService $workflow,
         private readonly DepositGateService $deposits,
         private readonly EntitlementService $entitlements,
+        private readonly OrderCustomerViewService $customerViews,
+        private readonly ActiveBranch $activeBranch,
     ) {}
 
     public function index(Request $request): View
@@ -49,14 +53,18 @@ class OrderController extends Controller
         $user = $request->user();
         $query = PrintOrder::query()->with(['customer', 'branch', 'assignedTo'])->latest();
 
+        if ($tenantId = (int) ($user?->company_id ?? 0)) {
+            $this->activeBranch->applyToOrders($query, null, $tenantId);
+        }
+
         if ($user?->hasRole(RoleSlug::BranchManager) && $user->branch_id) {
             $query->where('branch_id', $user->branch_id);
         } elseif ($user?->hasRole(RoleSlug::Designer) || $user?->hasRole(RoleSlug::Production)) {
             $query->where('assigned_to_user_id', $user->id);
         } elseif ($user?->hasRole(RoleSlug::Cashier) && $user->branch_id) {
             $query->where('branch_id', $user->branch_id);
-        } elseif ($sessionBranch = session(BranchSwitchController::SESSION_KEY)) {
-            $query->where('branch_id', (int) $sessionBranch);
+        } elseif (($branchId = $user ? $this->activeBranch->idFor($user) : null) !== null) {
+            $query->where('branch_id', $branchId);
         }
 
         $workflows = [
@@ -207,9 +215,13 @@ class OrderController extends Controller
             'customer',
             'branch',
             'assignedTo',
+            'customerViewReviewedBy',
             'files',
+            'payments.recordedBy',
+            'payments.reversal.recordedBy',
+            'payments.histories.changedBy',
             'statusHistories' => fn ($query) => $query->with('changedBy')->oldest(),
-            'proofs',
+            'proofs.files',
         ]);
 
         $wa = null;
@@ -217,6 +229,15 @@ class OrderController extends Controller
             ?: ($request->user()?->company?->settings['momo_number'] ?? null);
         if ($shopPhone) {
             $wa = app(WhatsAppLinkBuilder::class)->forOrder($order, $shopPhone);
+        }
+        $receiptWa = null;
+        $latestReceiptEarly = app(OrderReceiptService::class)->latestFor($order);
+        if ($shopPhone && $latestReceiptEarly !== null && ! $latestReceiptEarly->isVoided()) {
+            $receiptWa = app(WhatsAppLinkBuilder::class)->receiptReadyForOrder($order, $shopPhone);
+        }
+        $proofWa = null;
+        if ($shopPhone && $order->latestProof() !== null) {
+            $proofWa = app(WhatsAppLinkBuilder::class)->proofReadyForOrder($order, $shopPhone);
         }
 
         $shop = $request->user()?->company;
@@ -232,8 +253,10 @@ class OrderController extends Controller
             ->all();
 
         $customerFiles = $order->files->where('source', 'customer')->values();
-        $shopFiles = $order->files->filter(fn ($file) => ($file->source ?? 'shop') !== 'customer')->values();
-        $needsProofs = $order->job_type === 'design' || $order->proofs->isNotEmpty();
+        $shopFiles = $order->files
+            ->filter(fn ($file) => ($file->source ?? 'shop') !== 'customer' && $file->order_proof_id === null)
+            ->values();
+        $needsProofs = $order->requiresDesignProof() || $order->proofs->isNotEmpty();
         $hasGrowth = $shop ? $this->entitlements->hasGrowth($shop) : false;
         $assignableStaff = collect();
         if ($hasGrowth && $request->user()?->can('assign', $order)) {
@@ -281,6 +304,16 @@ class OrderController extends Controller
             ], true);
 
         $orderIsClosed = in_array($status, [PrintOrderStatus::Completed, PrintOrderStatus::Cancelled], true);
+        $isPreAccept = in_array($status, [
+            PrintOrderStatus::NewRequest,
+            PrintOrderStatus::UnderReview,
+            PrintOrderStatus::NeedsInformation,
+        ], true);
+        $nextStep = $this->workflow->nextStepPanel($order);
+        $menuTransitions = collect($allowedTransitions)
+            ->reject(fn (PrintOrderStatus $transition) => $transition->value === ($nextStep['primary_status'] ?? null))
+            ->reject(fn (PrintOrderStatus $transition) => $isPreAccept && $transition === PrintOrderStatus::Confirmed)
+            ->values();
         $specNotifyUrl = null;
         if ($priceLocked && ! $orderIsClosed && $order->customer?->phone) {
             $digits = preg_replace('/\D+/', '', (string) $order->customer->phone_normalized)
@@ -305,15 +338,22 @@ class OrderController extends Controller
             $tenantId,
             (string) ($originalRequest['job_type'] ?? $order->job_type),
         );
+        $customerViewIsCurrent = $request->user()->can('reviewCustomerView', $order)
+            ? $this->customerViews->isCurrent($order)
+            : false;
 
         return view('orders.show', [
             'order' => $order,
             'completedAt' => $completedAt,
             'whatsappUrl' => $wa,
+            'receiptWhatsAppUrl' => $receiptWa,
+            'proofWhatsAppUrl' => $proofWa,
             'depositRequired' => $shop ? $this->deposits->depositRequiredAmount($order, $shop) : 0.0,
             'depositPercent' => $shop ? $this->deposits->depositPercent($order, $shop) : 0.0,
             'allowedTransitions' => $allowedTransitions,
-            'nextStep' => $this->workflow->nextStepPanel($order),
+            'nextStep' => $nextStep,
+            'menuTransitions' => $menuTransitions,
+            'latestProof' => $order->latestProof(),
             'customerFiles' => $customerFiles,
             'shopFiles' => $shopFiles,
             'needsProofs' => $needsProofs,
@@ -324,7 +364,8 @@ class OrderController extends Controller
             'canDownloadProofs' => ! $request->user()?->hasRole(RoleSlug::Cashier),
             'showFiles' => ! $request->user()?->hasRole(RoleSlug::Production)
                 && ! $request->user()?->hasRole(RoleSlug::Cashier),
-            'hasRecordedPayments' => $order->payments()->exists(),
+            'hasRecordedPayments' => $order->hasPaymentLock(),
+            'latestReceipt' => $latestReceiptEarly,
             'canEditPrice' => $request->user()->can('confirmPrice', $order),
             'jobTypes' => $jobTypes,
             'jobTypeFields' => $jobTypeFields,
@@ -337,6 +378,7 @@ class OrderController extends Controller
             'priceLocked' => $priceLocked,
             'specNotifyUrl' => $specNotifyUrl,
             'needsDesignReview' => $order->jobTypeDefinition()?->needs_design_review ?? false,
+            'customerViewIsCurrent' => $customerViewIsCurrent,
         ]);
     }
 
@@ -540,6 +582,7 @@ class OrderController extends Controller
             $request->user(),
             $request->input('note'),
             $request->boolean('collection_confirmed'),
+            $request->input('override_reason'),
         );
 
         return redirect()

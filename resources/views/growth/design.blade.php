@@ -19,7 +19,7 @@
         <h2 class="text-sm font-semibold uppercase text-muted">Proofs awaiting approval</h2>
         <ul class="mt-3 text-sm">
             @forelse ($data['awaiting_proof'] as $order)
-                <li class="py-1"><a class="text-accent underline" href="{{ route('orders.show', $order) }}#proofs">{{ $order->reference }}</a></li>
+                <li class="py-1"><a class="text-accent underline" href="{{ route('orders.show', $order) }}#review">{{ $order->reference }}</a></li>
             @empty
                 <li class="text-secondary">No pending proofs.</li>
             @endforelse

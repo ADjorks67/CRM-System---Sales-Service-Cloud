@@ -59,6 +59,61 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Growth customer emails
+    |--------------------------------------------------------------------------
+    |
+    | Per-shop daily cap for controlled customer emails (quotation, proof,
+    | ready, receipt, payment confirmed). Sends beyond the cap are skipped
+    | and logged.
+    |
+    */
+
+    'customer_emails' => [
+        'daily_cap' => (int) env('RELATA_CUSTOMER_EMAILS_DAILY_CAP', 200),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public contact details
+    |--------------------------------------------------------------------------
+    |
+    | Single source for the support inbox, WhatsApp line and display name
+    | used on the landing page, legal pages, footers and error pages.
+    | WhatsApp must be international digits only (e.g. 233501234567) — it
+    | is used to build wa.me links. Leave values empty to hide them.
+    |
+    */
+
+    'contact' => [
+        'display_name' => env('RELATA_CONTACT_NAME', 'Relata Support'),
+        'email' => env('RELATA_SUPPORT_EMAIL'),
+        'whatsapp' => env('RELATA_WHATSAPP'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Legal document versions
+    |--------------------------------------------------------------------------
+    |
+    | Bump the version (and updated_on date) whenever the Terms or Privacy
+    | text changes. Shop users who accepted an older version are asked to
+    | accept again on their next visit.
+    |
+    */
+
+    'legal' => [
+        'terms' => [
+            'version' => env('RELATA_TERMS_VERSION', '1.0'),
+            'updated_on' => env('RELATA_TERMS_UPDATED_ON', '2026-01-15'),
+        ],
+        'privacy' => [
+            'version' => env('RELATA_PRIVACY_VERSION', '1.0'),
+            'updated_on' => env('RELATA_PRIVACY_UPDATED_ON', '2026-01-15'),
+        ],
+    ],
+
     'billing' => [
         'callback_route' => 'billing.callback',
         'period_days' => 30,

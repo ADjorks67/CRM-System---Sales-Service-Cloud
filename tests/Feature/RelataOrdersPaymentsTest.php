@@ -60,7 +60,10 @@ test('customer can claim payment and shop owner can confirm it in payments', fun
 
 test('shop assistant can review starter payments with actor and timestamp history', function (): void {
     $shop = Company::factory()->create(['setup_completed' => true]);
-    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create(['company_id' => $shop->id]);
+    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create([
+        'company_id' => $shop->id,
+        'can_decide_payments' => true,
+    ]);
     $order = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'quoted_amount' => 100]);
     $payment = OrderPayment::factory()->create([
         'tenant_id' => $shop->id,
@@ -131,7 +134,10 @@ test('payment rejection requires a reason and does not change an unreviewed clai
 
 test('shop assistant can reject a claim and audit the reason', function (): void {
     $shop = Company::factory()->create(['setup_completed' => true]);
-    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create(['company_id' => $shop->id]);
+    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create([
+        'company_id' => $shop->id,
+        'can_decide_payments' => true,
+    ]);
     $order = PrintOrder::factory()->create(['tenant_id' => $shop->id]);
     $payment = OrderPayment::factory()->create([
         'tenant_id' => $shop->id,
@@ -211,7 +217,10 @@ test('shop owner can view payments desk organised by status', function (): void 
 test('duplicate confirmation attempts are rejected after the first review', function (): void {
     $shop = Company::factory()->create(['setup_completed' => true]);
     $owner = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
-    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create(['company_id' => $shop->id]);
+    $assistant = User::factory()->withRole(RoleSlug::ShopAssistant->value)->create([
+        'company_id' => $shop->id,
+        'can_decide_payments' => true,
+    ]);
     $order = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'quoted_amount' => 80]);
     $payment = OrderPayment::factory()->create([
         'tenant_id' => $shop->id,
@@ -243,9 +252,11 @@ test('order details show a payment summary and route payment work to the payment
     ]);
 
     $this->actingAs($owner)
-        ->get(route('orders.show', $order).'?tab=payments')
+        ->get(route('orders.show', $order))
         ->assertOk()
         ->assertSee('Payment summary', false)
+        ->assertSee('View payments', false)
+        ->assertSee(route('payments.index', ['order' => $order->id]), false)
         ->assertSee(route('payments.record.order', $order), false)
         ->assertDontSee(route('payments.confirm', $payment), false)
         ->assertDontSee('Confirm payment', false);

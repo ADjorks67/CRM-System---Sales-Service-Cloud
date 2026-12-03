@@ -15,14 +15,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'customer_id',
     'quotation_id',
     'reference',
+    'public_token',
     'status',
     'subtotal',
     'total',
+    'discount',
     'currency',
     'line_items',
     'notes',
     'issued_at',
     'due_at',
+    'issued_by_user_id',
+    'signature_path',
 ])]
 class Invoice extends Model
 {
@@ -34,6 +38,7 @@ class Invoice extends Model
         return [
             'subtotal' => 'decimal:2',
             'total' => 'decimal:2',
+            'discount' => 'decimal:2',
             'line_items' => 'array',
             'issued_at' => 'datetime',
             'due_at' => 'datetime',
@@ -53,5 +58,10 @@ class Invoice extends Model
     public function quotation(): BelongsTo
     {
         return $this->belongsTo(Quotation::class);
+    }
+
+    public function issuedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'issued_by_user_id');
     }
 }

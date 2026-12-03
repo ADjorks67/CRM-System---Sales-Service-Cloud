@@ -31,11 +31,11 @@
 
         <section class="rounded-xl border border-border bg-card p-5">
             <h2 class="mb-1 text-lg font-semibold">Open orders</h2><p class="mb-3 text-sm text-secondary">Jobs that are still in progress.</p>
-            <div class="overflow-x-auto"><table class="min-w-full text-sm">
+            <div class="overflow-x-auto"><table class="crm-table-cards min-w-full text-sm">
                 <thead class="text-left text-muted"><tr><th class="py-2 pr-4">Reference</th><th class="py-2 pr-4">Job</th><th class="py-2 pr-4">Status</th><th class="py-2 pr-4">Deadline</th><th class="py-2">Balance</th></tr></thead>
                 <tbody>
                     @forelse ($openOrders as $order)
-                        <tr class="border-t border-border"><td class="py-3 pr-4"><a class="underline" href="{{ route('orders.show', $order) }}">{{ $order->reference ?: '#'.$order->id }}</a></td><td class="py-3 pr-4">{{ \App\Support\RelataLabels::label('job_type', $order->job_type) }}</td><td class="py-3 pr-4"><x-ui.status-badge :status="$order->status" /></td><td class="py-3 pr-4">{{ \App\Support\RelataDate::friendly($order->confirmed_deadline_at ?? $order->requested_deadline_at) }}</td><td class="py-3">GH₵ {{ $order->balanceDue() }}</td></tr>
+                        <tr class="border-t border-border"><td class="py-3 pr-4" data-label="Reference"><a class="underline" href="{{ route('orders.show', $order) }}">{{ $order->reference ?: '#'.$order->id }}</a></td><td class="py-3 pr-4" data-label="Job">{{ \App\Support\RelataLabels::label('job_type', $order->job_type) }}</td><td class="py-3 pr-4" data-label="Status"><x-ui.status-badge :status="$order->status" /></td><td class="py-3 pr-4" data-label="Deadline">{{ \App\Support\RelataDate::friendly($order->confirmed_deadline_at ?? $order->requested_deadline_at) }}</td><td class="py-3" data-label="Balance">GH₵ {{ $order->balanceDue() }}</td></tr>
                     @empty
                         <tr><td class="py-3 text-secondary" colspan="5">No open orders.</td></tr>
                     @endforelse

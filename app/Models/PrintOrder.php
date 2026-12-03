@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentRecordingStatus;
 use App\Enums\PrintOrderStatus;
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\JobTypes\JobTypeCatalog;
@@ -40,6 +41,10 @@ use Illuminate\Support\Str;
     'consent_at',
     'consent_text',
     'customer_note',
+    'voice_note_summary',
+    'customer_view_reviewed_at',
+    'customer_view_reviewed_by_user_id',
+    'customer_view_fingerprint',
 ])]
 class PrintOrder extends Model
 {
@@ -58,6 +63,7 @@ class PrintOrder extends Model
             'deposit_override_percent' => 'decimal:2',
             'amount_paid' => 'decimal:2',
             'consent_at' => 'datetime',
+            'customer_view_reviewed_at' => 'datetime',
         ];
     }
 
@@ -69,6 +75,11 @@ class PrintOrder extends Model
     public function assignedTo(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to_user_id');
+    }
+
+    public function customerViewReviewedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_view_reviewed_by_user_id');
     }
 
     public function customer(): BelongsTo
@@ -94,6 +105,41 @@ class PrintOrder extends Model
     public function proofs(): HasMany
     {
         return $this->hasMany(OrderProof::class);
+    }
+
+    /**
+     * The newest proof version sent to the customer, if any.
+     */
+    public function latestProof(): ?OrderProof
+    {
+        return $this->proofs()->withoutGlobalScopes()->orderByDesc('version')->first();
+    }
+
+    /**
+     * Whether this job needs a design proof before production: the job type
+     * requires a design review, or the customer told us they do not have
+     * print-ready artwork.
+     */
+    public function requiresDesignProof(): bool
+    {
+        if ($this->jobTypeDefinition()?->needs_design_review) {
+            return true;
+        }
+
+        $specs = $this->specifications ?? [];
+        foreach (['has_artwork', 'artwork'] as $key) {
+            if (array_key_exists($key, $specs) && $specs[$key] !== null && $specs[$key] !== '') {
+                if ($key === 'has_artwork') {
+                    // 'ready' means the customer has a finished design; the
+                    // legacy 'yes' mapped to the same answer before migration.
+                    return ! in_array($specs[$key], ['ready', 'yes'], true);
+                }
+
+                return $specs[$key] !== 'yes';
+            }
+        }
+
+        return false;
     }
 
     public function tenant(): BelongsTo
@@ -244,5 +290,22 @@ class PrintOrder extends Model
         $paid = (float) $this->amount_paid;
 
         return $quoted > 0 && $paid + 0.009 >= $quoted;
+    }
+
+    /**
+     * True when a real payment or undecided claim exists on the order.
+     * Rejected claims and reversed payments do not count, so they never
+     * lock price changes or mark the order as paid.
+     */
+    public function hasPaymentLock(): bool
+    {
+        return $this->payments()
+            ->where('entry_type', 'payment')
+            ->whereIn('recording_status', [
+                PaymentRecordingStatus::Recorded->value,
+                PaymentRecordingStatus::Confirmed->value,
+                PaymentRecordingStatus::AwaitingConfirmation->value,
+            ])
+            ->exists();
     }
 }

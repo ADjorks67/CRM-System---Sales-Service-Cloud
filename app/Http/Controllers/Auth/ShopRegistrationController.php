@@ -53,6 +53,8 @@ class ShopRegistrationController extends Controller
                 'name' => $request->string('shop_name')->toString(),
                 'phone' => $request->string('phone')->toString(),
                 'setup_completed' => false,
+                'accepted_terms_version' => config('relata.legal.terms.version'),
+                'accepted_terms_at' => now(),
             ]);
 
             Branch::withoutGlobalScopes()->create([
@@ -71,6 +73,8 @@ class ShopRegistrationController extends Controller
                 'role_id' => $role->id,
                 'is_active' => true,
                 'must_change_password' => false,
+                'accepted_terms_version' => config('relata.legal.terms.version'),
+                'accepted_terms_at' => now(),
                 'email_verified_at' => null,
             ]);
 

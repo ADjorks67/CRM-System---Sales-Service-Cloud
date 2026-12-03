@@ -20,4 +20,8 @@
 <p class="mb-4 text-xs text-muted">Payment status: <x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge> · kept separate from production status.</p>
 
 <p class="text-sm text-secondary">Payment entry and review are handled in the Payments workspace.</p>
-<a class="btn btn-secondary" href="{{ route('payments.record.order', $order) }}">Record payment</a>
+@if ($order->isFullyPaid())
+    <x-ui.status-badge :status="'paid'" kind="payment">Paid in full</x-ui.status-badge>
+@else
+    <a class="btn btn-secondary" href="{{ route('payments.record.order', $order) }}">Record payment</a>
+@endif

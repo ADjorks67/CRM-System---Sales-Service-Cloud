@@ -9,7 +9,15 @@ class GdprSubjectRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('manageGdpr') ?? false;
+        $user = $this->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $this->routeIs('gdpr.anonymize')
+            ? $user->can('manageGdprAnonymize')
+            : $user->can('manageGdpr');
     }
 
     /**
@@ -17,9 +25,15 @@ class GdprSubjectRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $rules = [
             'subject_type' => ['required', 'string', Rule::in(['customer', 'user'])],
             'subject_id' => ['required', 'integer', 'min:1'],
         ];
+
+        if ($this->routeIs('gdpr.anonymize')) {
+            $rules['confirmation'] = ['required', 'string', 'in:ANONYMIZE'];
+        }
+
+        return $rules;
     }
 }

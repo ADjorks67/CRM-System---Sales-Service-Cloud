@@ -7,7 +7,9 @@ use App\Models\JobType;
 use App\Services\JobTypes\JobTypeCatalog;
 use App\Services\Slots\SlotAvailabilityService;
 use App\Support\Phone;
+use App\Support\Uploads\AudioProbe;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
@@ -77,8 +79,14 @@ class StorePublicOrderRequest extends FormRequest
             'spec_files' => ['nullable', 'array'],
             'spec_files.*' => [
                 'file',
-                'max:102400',
-                'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg,txt,csv,mp4,mov,mp3,wav',
+                'max:51200',
+                'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg,txt,csv,mp3,wav,m4a,aac,ogg,webm',
+            ],
+            'voice_note' => [
+                'nullable',
+                'file',
+                'max:15360', // 15 MB
+                'extensions:webm,m4a,mp3,wav,ogg,aac',
             ],
             'instructions' => ['nullable', 'string', 'max:5000'],
             'fulfillment_preference' => ['nullable', 'string', Rule::in(['collect', 'delivery'])],
@@ -88,7 +96,7 @@ class StorePublicOrderRequest extends FormRequest
             'files' => ['nullable', 'array', 'max:10'],
             'files.*' => [
                 'file',
-                'max:102400', // 100 MB
+                'max:51200', // 50 MB
                 'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg',
             ],
         ];
@@ -101,12 +109,17 @@ class StorePublicOrderRequest extends FormRequest
     {
         return [
             'consent.accepted' => 'Please confirm you agree so the shop can process your order.',
-            'files.*.uploaded' => 'That file did not reach the server. Try again, or use PDF, Word, JPG, or PNG under 100 MB.',
+            'files.*.uploaded' => 'That file did not reach the server. Try again, or use PDF, Word, JPG, or PNG under 50 MB.',
             'files.*.extensions' => 'Unsupported file type. Use PDF, Word, images, or common design formats.',
-            'files.*.max' => 'Each file must be 100 MB or smaller.',
+            'files.*.max' => 'Each file must be 50 MB or smaller.',
+            'files.max' => 'You can attach up to 10 files. Please remove some and try again.',
             'spec_files.*.uploaded' => 'That file did not reach the server. Try again.',
             'spec_files.*.extensions' => 'Unsupported file type for that field.',
-            'spec_files.*.max' => 'Each file must be 100 MB or smaller.',
+            'spec_files.*.max' => 'Each file must be 50 MB or smaller.',
+            'voice_note.uploaded' => 'The voice note did not reach the server. Try recording or uploading it again.',
+            'voice_note.file' => 'The voice note did not upload correctly. Try recording or uploading it again.',
+            'voice_note.extensions' => 'Unsupported voice note format. Use WebM, M4A, MP3, WAV, OGG, or AAC audio.',
+            'voice_note.max' => 'Voice notes must be 15 MB or smaller. Try a shorter recording.',
             'delivery_address.required_if' => 'Please enter the delivery address.',
         ];
     }
@@ -177,8 +190,25 @@ class StorePublicOrderRequest extends FormRequest
 
             $this->cleanedSpecifications = $cleaned === [] ? null : $cleaned;
 
+            $this->validateVoiceNote($validator);
             $this->validatePickupSlot($validator, $shop, $type);
         });
+    }
+
+    private function validateVoiceNote(Validator $validator): void
+    {
+        $voiceNote = $this->file('voice_note');
+        if (! $voiceNote instanceof UploadedFile) {
+            return;
+        }
+
+        $duration = app(AudioProbe::class)->durationSeconds($voiceNote);
+        if ($duration !== null && $duration > 180) {
+            $validator->errors()->add(
+                'voice_note',
+                'Voice notes can be at most 3 minutes. Please record a shorter note or trim the file.'
+            );
+        }
     }
 
     public function resolvedJobType(): ?JobType

@@ -30,8 +30,10 @@ class LoginController extends Controller
         $user = User::query()->where('email', $request->string('email')->toString())->first();
 
         if ($user?->isLocked()) {
+            $minutes = $this->minutesUntil($user->locked_until);
+
             throw ValidationException::withMessages([
-                'email' => 'This account is temporarily locked after too many failed sign-in attempts. Try again later or contact an administrator.',
+                'email' => "Too many attempts. Try again in {$minutes} minutes, or use Forgot password to reset it.",
             ]);
         }
 
@@ -101,12 +103,19 @@ class LoginController extends Controller
         $seconds = RateLimiter::availableIn($this->throttleKey($request));
 
         throw ValidationException::withMessages([
-            'email' => "Too many sign-in attempts. Please try again in {$seconds} seconds.",
+            'email' => 'Too many attempts. Try again in '.max(1, (int) ceil($seconds / 60)).' minutes, or use Forgot password to reset it.',
         ]);
     }
 
     private function throttleKey(LoginRequest $request): string
     {
-        return strtolower($request->string('email')->toString()).'|'.$request->ip();
+        return 'login|'.strtolower($request->string('email')->toString());
+    }
+
+    private function minutesUntil(\DateTimeInterface $until): int
+    {
+        $seconds = $until->getTimestamp() - now()->getTimestamp();
+
+        return max(1, (int) ceil($seconds / 60));
     }
 }

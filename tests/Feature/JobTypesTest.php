@@ -52,7 +52,7 @@ function flyerSpecs(array $overrides = []): array
 {
     return $overrides + [
         'size' => 'a5',
-        'has_artwork' => 'yes',
+        'has_artwork' => 'ready',
     ];
 }
 
@@ -103,7 +103,7 @@ test('flyer order requires its required fields', function (): void {
         'phone' => '0241110003',
         'job_type' => 'flyers',
         'quantity' => 100,
-        'specifications' => ['has_artwork' => 'yes'],
+        'specifications' => ['has_artwork' => 'ready'],
         'consent' => '1',
     ])->assertSessionHasErrors(['specifications.size']);
 });
@@ -172,7 +172,7 @@ test('staff edits update agreed details and log them without touching the origin
         ->put(route('orders.details.update', $order), [
             'job_type' => 'flyers',
             'quantity' => 250,
-            'specifications' => flyerSpecs(['size' => 'a4', 'has_artwork' => 'no', 'wording' => 'Grand reopening']),
+            'specifications' => flyerSpecs(['size' => 'a4', 'has_artwork' => 'design', 'wording' => 'Grand reopening']),
             'instructions' => null,
             'fulfillment_preference' => 'collect',
         ])

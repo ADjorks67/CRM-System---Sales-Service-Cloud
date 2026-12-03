@@ -1,7 +1,12 @@
 <?php
 
+use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/csp-report', CspReportController::class)
+    ->middleware('throttle:120,1')
+    ->name('csp.report');
 
 Route::get('/', function () {
     if (auth()->check()) {

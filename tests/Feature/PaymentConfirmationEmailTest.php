@@ -12,6 +12,7 @@ use App\Models\PrintOrder;
 use App\Models\Subscription;
 use App\Models\SubscriptionCheckout;
 use App\Models\User;
+use App\Notifications\OrderEventNotification;
 use App\Notifications\OrderPaymentConfirmedNotification;
 use App\Notifications\SubscriptionActivatedNotification;
 use App\Services\Billing\SubscriptionActivationService;
@@ -71,7 +72,7 @@ test('verified subscription activation sends one owner email and ignores retries
         ->toBe(SubscriptionStatus::Active->value);
 });
 
-test('staff recorded payment sends one confirmation email; claim alone does not', function (): void {
+test('staff recorded payment sends no staff email; claim alone does not', function (): void {
     Notification::fake();
 
     $plan = Plan::query()->where('code', 'starter')->firstOrFail();
@@ -111,13 +112,17 @@ test('staff recorded payment sends one confirmation email; claim alone does not'
     $claim = OrderPayment::withoutGlobalScopes()->where('print_order_id', $order->id)->first();
     expect($claim)->not->toBeNull()
         ->and($claim->confirmation_email_sent_at)->toBeNull();
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(OrderPaymentConfirmedNotification::class, 0);
 
     $this->actingAs($owner)
         ->post(route('payments.confirm', $claim))
         ->assertRedirect();
 
-    Notification::assertSentTo($owner, OrderPaymentConfirmedNotification::class);
+    // Starter: no "order payment confirmed" email to owner, assistant,
+    // cashier or customer — staff get an in-app notification instead.
+    Notification::assertSentTimes(OrderPaymentConfirmedNotification::class, 0);
+    Notification::assertNotSentTo($owner, OrderPaymentConfirmedNotification::class);
+    Notification::assertSentTo($owner, OrderEventNotification::class);
     expect($claim->fresh()->confirmation_email_sent_at)->not->toBeNull();
 
     Notification::fake();
@@ -127,4 +132,65 @@ test('staff recorded payment sends one confirmation email; claim alone does not'
         ->assertRedirect();
 
     Notification::assertNothingSent();
+});
+
+test('growth shop with email opt-in emails the customer once on payment confirm', function (): void {
+    Notification::fake();
+    config(['mail.default' => 'smtp']);
+
+    $plan = Plan::query()->where('code', 'growth')->firstOrFail();
+    $shop = Company::factory()->create([
+        'slug' => 'mail-growth-shop',
+        'setup_completed' => true,
+        'settings' => [
+            'momo_number' => '0240001111',
+            'email_notifications_enabled' => true,
+        ],
+    ]);
+    $branch = Branch::factory()->create(['tenant_id' => $shop->id, 'is_primary' => true]);
+    $owner = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
+    Subscription::factory()->active()->create([
+        'tenant_id' => $shop->id,
+        'plan_id' => $plan->id,
+    ]);
+    $customer = Customer::factory()->create([
+        'tenant_id' => $shop->id,
+        'email' => 'buyer@example.com',
+    ]);
+    $order = PrintOrder::factory()->create([
+        'tenant_id' => $shop->id,
+        'branch_id' => $branch->id,
+        'customer_id' => $customer->id,
+        'quoted_amount' => 100,
+        'amount_paid' => 0,
+        'tracking_token' => 'track-mail-growth',
+    ]);
+
+    $this->actingAs($owner)
+        ->post(route('payments.record.store', $order), [
+            'amount' => 50,
+            'method' => PaymentMethod::MobileMoney->value,
+            'reference' => 'MOMO-GROWTH-1',
+        ])
+        ->assertRedirect();
+
+    $payment = OrderPayment::withoutGlobalScopes()->where('print_order_id', $order->id)->firstOrFail();
+
+    // Customer gets the payment-confirmed email; staff get none.
+    Notification::assertSentOnDemand(OrderPaymentConfirmedNotification::class, function (OrderPaymentConfirmedNotification $notification) use ($payment): bool {
+        return $notification->audience === 'customer'
+            && $notification->payment->id === $payment->id;
+    });
+    Notification::assertSentTimes(OrderPaymentConfirmedNotification::class, 1);
+    Notification::assertNotSentTo($owner, OrderPaymentConfirmedNotification::class);
+    Notification::assertSentTo($owner, OrderEventNotification::class);
+
+    // Dedupe: recording path already consumed the one send.
+    Notification::fake();
+
+    $this->actingAs($owner)
+        ->post(route('payments.confirm', $payment->fresh()))
+        ->assertRedirect();
+
+    Notification::assertSentTimes(OrderPaymentConfirmedNotification::class, 0);
 });

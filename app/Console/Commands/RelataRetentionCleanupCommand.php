@@ -31,7 +31,7 @@ class RelataRetentionCleanupCommand extends Command
         $orders = PrintOrder::withoutGlobalScopes()
             ->whereIn('status', ['completed', 'cancelled'])
             ->where('updated_at', '<', $cutoff)
-            ->with('files')
+            ->with(['files' => fn ($query) => $query->withoutGlobalScopes()])
             ->limit(500)
             ->get();
 
@@ -42,7 +42,15 @@ class RelataRetentionCleanupCommand extends Command
                     continue;
                 }
 
-                if ($disk->exists($file->path)) {
+                // Never delete a storage path still referenced by another row
+                // (legacy reorders used to share paths between orders).
+                $stillReferenced = OrderFile::withoutGlobalScopes()
+                    ->where('disk', $file->disk)
+                    ->where('path', $file->path)
+                    ->whereKeyNot($file->id)
+                    ->exists();
+
+                if (! $stillReferenced && $disk->exists($file->path)) {
                     $disk->delete($file->path);
                 }
 

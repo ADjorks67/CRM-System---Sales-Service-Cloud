@@ -10,6 +10,7 @@ use App\Models\CustomerReminder;
 use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Orders\ManualOrderService;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,16 +19,19 @@ use Illuminate\View\View;
 
 class CustomerController extends Controller
 {
+    public function __construct(private readonly ActiveBranch $activeBranch) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
         $closedStatuses = [PrintOrderStatus::Completed->value, PrintOrderStatus::Cancelled->value];
+        $branchId = $user ? $this->activeBranch->idFor($user) : null;
         $query = Customer::query()
             ->withCount(['printOrders as open_orders_count' => fn (Builder $q) => $this->scopeVisibleOrders($q, $user)->whereNotIn('status', $closedStatuses)])
             ->withMax(['printOrders as last_order_at' => fn (Builder $q) => $this->scopeVisibleOrders($q, $user)], 'created_at')
             ->latest();
 
-        if ($this->isRestrictedStaff($user)) {
+        if ($this->isRestrictedStaff($user) || $branchId !== null) {
             $query->whereHas('printOrders', fn (Builder $q) => $this->scopeVisibleOrders($q, $user));
         }
 
@@ -42,9 +46,23 @@ class CustomerController extends Controller
 
         $customers = $query->paginate(25)->withQueryString();
 
+        $branchScopedRoles = [
+            RoleSlug::BranchManager,
+            RoleSlug::Designer,
+            RoleSlug::Production,
+            RoleSlug::Cashier,
+        ];
         $balances = PrintOrder::query()
             ->whereIn('customer_id', $customers->pluck('id'))
-            ->when($user->hasRole(RoleSlug::BranchManager), fn (Builder $q) => $q->where('branch_id', $user->branch_id))
+            ->whereIn('branch_id', $this->activeBranch->validBranchIdsFor((int) $user->company_id))
+            ->when(
+                collect($branchScopedRoles)->contains(fn (RoleSlug $role) => $user->hasRole($role)),
+                fn (Builder $q) => $q->where('branch_id', $user->branch_id)
+            )
+            ->when(
+                $user->isShopOwner() && $branchId !== null,
+                fn (Builder $q) => $q->where('branch_id', $branchId)
+            )
             ->where('status', '!=', PrintOrderStatus::Cancelled->value)
             ->whereNotNull('quoted_amount')
             ->selectRaw('customer_id, SUM(CASE WHEN quoted_amount > amount_paid THEN quoted_amount - amount_paid ELSE 0 END) as balance_due')
@@ -115,7 +133,7 @@ class CustomerController extends Controller
         $this->authorizeBranchCustomer($customer, $user);
         abort_unless($user->isShopOwner() || $user->hasRole(RoleSlug::ShopAssistant) || $user->hasRole(RoleSlug::BranchManager), 403);
         $last = $customer->printOrders()
-            ->when($user->hasRole(RoleSlug::BranchManager), fn (Builder $q) => $q->where('branch_id', $user->branch_id))
+            ->when(($orderBranchId = $this->activeBranch->idFor($user)) !== null, fn (Builder $q) => $q->where('branch_id', $orderBranchId))
             ->latest()->first();
         $company = $user->company;
 
@@ -171,6 +189,8 @@ class CustomerController extends Controller
 
     private function scopeVisibleOrders(Builder $query, User $user): Builder
     {
+        $query->whereIn('branch_id', $this->activeBranch->validBranchIdsFor((int) $user->company_id));
+
         if ($user->hasRole(RoleSlug::BranchManager)) {
             abort_if($user->branch_id === null, 403);
 
@@ -187,6 +207,12 @@ class CustomerController extends Controller
             return $query->where('branch_id', $user->branch_id);
         }
 
+        $branchId = $this->activeBranch->idFor($user);
+
+        if ($branchId !== null) {
+            return $query->where('branch_id', $branchId);
+        }
+
         return $query;
     }
 
@@ -196,6 +222,14 @@ class CustomerController extends Controller
         if ($this->isRestrictedStaff($user)) {
             abort_unless(
                 $customer->printOrders()->where(fn (Builder $q) => $this->scopeVisibleOrders($q, $user))->exists(),
+                404
+            );
+        }
+
+        $branchId = $this->activeBranch->idFor($user);
+        if ($branchId !== null && ! $this->isRestrictedStaff($user)) {
+            abort_unless(
+                $customer->printOrders()->whereIn('branch_id', $this->activeBranch->validBranchIdsFor((int) $user->company_id))->where('branch_id', $branchId)->exists(),
                 404
             );
         }

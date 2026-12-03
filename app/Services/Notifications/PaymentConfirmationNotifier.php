@@ -2,19 +2,22 @@
 
 namespace App\Services\Notifications;
 
-use App\Enums\RoleSlug;
 use App\Models\OrderPayment;
 use App\Models\PrintOrder;
-use App\Models\User;
 use App\Notifications\OrderPaymentConfirmedNotification;
+use App\Services\Messaging\ControlledEmailService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 class PaymentConfirmationNotifier
 {
+    public function __construct(private readonly ControlledEmailService $email) {}
+
     /**
-     * Send once per order payment after staff confirm or recorded payment.
-     * Customer claim alone must not call this.
+     * Staff rely on in-app notifications; the only email left is the
+     * optional Growth customer "payment confirmed" message. Customer
+     * sends require the shop opt-in, respect the daily cap and are
+     * deduped by confirmation_email_sent_at plus the email service key.
      */
     public function notifyOrderPaymentConfirmed(OrderPayment $payment): void
     {
@@ -30,7 +33,7 @@ class PaymentConfirmationNotifier
             }
 
             $order = PrintOrder::withoutGlobalScopes()
-                ->with('customer')
+                ->with(['customer', 'tenant'])
                 ->find($locked->print_order_id);
 
             if ($order === null) {
@@ -39,23 +42,14 @@ class PaymentConfirmationNotifier
 
             $locked->forceFill(['confirmation_email_sent_at' => now()])->save();
 
-            $shopRecipients = User::query()
-                ->with('role')
-                ->where('company_id', $order->tenant_id)
-                ->where('is_active', true)
-                ->get()
-                ->filter(function (User $user): bool {
-                    $slug = RoleSlug::tryFrom((string) ($user->role?->slug ?? ''));
+            app(StaffNotificationService::class)->paymentConfirmed($order, $locked);
 
-                    return $slug !== null && $slug->canManagePayments();
-                });
-
-            foreach ($shopRecipients as $recipient) {
-                $recipient->notify(new OrderPaymentConfirmedNotification($locked, $order, 'shop'));
-            }
-
+            $shop = $order->tenant;
             $customerEmail = $order->customer?->email;
-            if (filled($customerEmail)) {
+
+            if ($shop !== null
+                && filled($customerEmail)
+                && $this->email->reserveCustomerSend($shop, 'payment-confirmed:'.$locked->id)) {
                 Notification::route('mail', $customerEmail)
                     ->notify(new OrderPaymentConfirmedNotification($locked, $order, 'customer'));
             }

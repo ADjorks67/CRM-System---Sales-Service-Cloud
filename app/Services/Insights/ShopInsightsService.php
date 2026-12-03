@@ -9,11 +9,14 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\OrderPayment;
 use App\Models\PrintOrder;
+use App\Services\Entitlements\EntitlementService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class ShopInsightsService
 {
+    public function __construct(private readonly EntitlementService $entitlements) {}
+
     /**
      * @return array{
      *     period_label: string,
@@ -34,16 +37,23 @@ class ShopInsightsService
      *     top_customers: Collection,
      *     branch_comparison: Collection
      *     orders_in_progress: int,
-     *     orders_overdue: int
+     *     orders_overdue: int,
+     *     unassigned_orders: int,
+     *     unassigned_payments: int
      * }
      */
     public function forShop(Company $shop, string $period = 'month', ?Carbon $from = null, ?Carbon $to = null, ?int $branchId = null): array
     {
         [$from, $to, $label] = $this->resolvePeriod($period, $from, $to);
 
+        $validBranchIds = Branch::withoutGlobalScopes()
+            ->where('tenant_id', $shop->id)
+            ->pluck('id');
+
         $ordersQuery = PrintOrder::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->whereBetween('created_at', [$from, $to]);
+            ->whereBetween('created_at', [$from, $to])
+            ->whereIn('branch_id', $validBranchIds);
 
         if ($branchId !== null) {
             $ordersQuery->where('branch_id', $branchId);
@@ -60,11 +70,16 @@ class ShopInsightsService
                 PaymentRecordingStatus::Recorded->value,
                 PaymentRecordingStatus::Confirmed->value,
             ])
-            ->whereBetween('paid_at', [$from, $to]);
+            ->whereBetween('paid_at', [$from, $to])
+            ->whereHas('printOrder', function ($q) use ($shop, $validBranchIds, $branchId): void {
+                $q->withoutGlobalScopes()
+                    ->where('tenant_id', $shop->id)
+                    ->whereIn('branch_id', $validBranchIds);
 
-        if ($branchId !== null) {
-            $paymentsQuery->whereHas('printOrder', fn ($q) => $q->withoutGlobalScopes()->where('branch_id', $branchId));
-        }
+                if ($branchId !== null) {
+                    $q->where('branch_id', $branchId);
+                }
+            });
 
         $moneyCollected = (float) $paymentsQuery->sum('amount');
 
@@ -91,17 +106,29 @@ class ShopInsightsService
                 PaymentRecordingStatus::Recorded->value,
                 PaymentRecordingStatus::Confirmed->value,
             ])
-            ->whereBetween('paid_at', [$from, $to]);
+            ->whereBetween('paid_at', [$from, $to])
+            ->whereHas('printOrder', function ($q) use ($shop, $validBranchIds, $branchId): void {
+                $q->withoutGlobalScopes()
+                    ->where('tenant_id', $shop->id)
+                    ->whereIn('branch_id', $validBranchIds);
 
-        if ($branchId !== null) {
-            $methodQuery->whereHas('printOrder', fn ($q) => $q->withoutGlobalScopes()->where('branch_id', $branchId));
-        }
+                if ($branchId !== null) {
+                    $q->where('branch_id', $branchId);
+                }
+            });
 
         $paymentsByMethod = $methodQuery->get()->groupBy(fn ($payment) => $payment->method?->value ?? 'unknown');
         $byMethod = $paymentsByMethod->map->count()->sortDesc();
         $byMethodAmount = $paymentsByMethod
             ->map(fn (Collection $payments) => (float) $payments->sum(fn ($payment) => (float) $payment->amount))
             ->sortDesc();
+
+        if (! $this->entitlements->hasGrowth($shop)) {
+            // Starter reports only Cash and Mobile Money rows; collected
+            // totals above still include every recorded payment.
+            $byMethod = $byMethod->only(['cash', 'mobile_money']);
+            $byMethodAmount = $byMethodAmount->only(['cash', 'mobile_money']);
+        }
 
         $openOrders = $orders->filter(fn (PrintOrder $order) => ! in_array(
             $order->status instanceof PrintOrderStatus ? $order->status->value : $order->status,
@@ -124,10 +151,11 @@ class ShopInsightsService
         $topCustomers = Customer::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
             ->whereIn('id', $customerIds)
-            ->withCount(['printOrders' => function ($q) use ($shop, $from, $to, $branchId): void {
+            ->withCount(['printOrders' => function ($q) use ($shop, $from, $to, $branchId, $validBranchIds): void {
                 $q->withoutGlobalScopes()
                     ->where('tenant_id', $shop->id)
-                    ->whereBetween('created_at', [$from, $to]);
+                    ->whereBetween('created_at', [$from, $to])
+                    ->whereIn('branch_id', $validBranchIds);
 
                 if ($branchId !== null) {
                     $q->where('branch_id', $branchId);
@@ -139,7 +167,8 @@ class ShopInsightsService
 
         $branchComparisonQuery = PrintOrder::withoutGlobalScopes()
             ->where('tenant_id', $shop->id)
-            ->whereBetween('created_at', [$from, $to]);
+            ->whereBetween('created_at', [$from, $to])
+            ->whereIn('branch_id', $validBranchIds);
 
         if ($branchId !== null) {
             $branchComparisonQuery->where('branch_id', $branchId);
@@ -160,6 +189,29 @@ class ShopInsightsService
 
         $received = $orders->count();
 
+        // Orders/payments whose branch is missing or does not belong to this
+        // business are Unassigned: excluded from every total above and
+        // reported separately instead of being silently counted.
+        $unassignedOrders = (int) PrintOrder::withoutGlobalScopes()
+            ->where('tenant_id', $shop->id)
+            ->whereBetween('created_at', [$from, $to])
+            ->where(function ($q) use ($validBranchIds): void {
+                $q->whereNull('branch_id')->orWhereNotIn('branch_id', $validBranchIds);
+            })
+            ->count();
+
+        $unassignedPayments = (int) OrderPayment::withoutGlobalScopes()
+            ->where('tenant_id', $shop->id)
+            ->whereIn('recording_status', [
+                PaymentRecordingStatus::Recorded->value,
+                PaymentRecordingStatus::Confirmed->value,
+            ])
+            ->whereBetween('paid_at', [$from, $to])
+            ->whereDoesntHave('printOrder', fn ($q) => $q->withoutGlobalScopes()
+                ->where('tenant_id', $shop->id)
+                ->whereIn('branch_id', $validBranchIds))
+            ->count();
+
         return [
             'period_label' => $label,
             'from' => $from,
@@ -179,6 +231,8 @@ class ShopInsightsService
             'by_payment_method_amount' => $byMethodAmount,
             'orders_in_progress' => $openOrders->count(),
             'orders_overdue' => $overdueOrders->count(),
+            'unassigned_orders' => $unassignedOrders,
+            'unassigned_payments' => $unassignedPayments,
             'busiest_days' => $busiestDays,
             'top_customers' => $topCustomers,
             'branch_comparison' => $branchComparison,

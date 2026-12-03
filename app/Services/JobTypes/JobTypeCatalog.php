@@ -835,8 +835,13 @@ class JobTypeCatalog
             self::field('wording', 'Wording / text', 'textarea', [
                 'help' => 'The exact text that should appear, if you have it',
             ]),
-            self::field('has_artwork', 'Do you have print-ready artwork, or do you need a design?', 'yes_no', [
+            self::field('has_artwork', 'Do you have a design ready?', 'select', [
                 'required' => true,
+                'options' => self::options([
+                    'ready' => 'Yes, I have my design ready',
+                    'draft' => 'I have a draft, please tidy it up',
+                    'design' => 'No, please design it for me',
+                ]),
             ]),
         ];
     }

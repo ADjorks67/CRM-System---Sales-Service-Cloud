@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name', 'Relata'))</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
@@ -30,27 +30,27 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
-<body class="min-h-screen bg-page text-text antialiased">
+<body class="min-h-dvh bg-page text-text antialiased">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:px-3 focus:py-2">
         Skip to main content
     </a>
 
     <x-layout.sidebar />
 
-    <div class="crm-shell flex min-h-screen flex-col">
+    <div class="crm-shell flex min-h-dvh flex-col">
         <x-layout.topbar />
 
-        <main id="main-content" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:px-8">
+        <main id="main-content" class="mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:px-8">
             <x-toast type="success" />
             <x-toast type="error" />
 
             @yield('content')
         </main>
 
-        <footer class="border-t border-border py-4 text-center text-xs text-muted">
-            {{ config('app.name', 'Relata') }}
-        </footer>
+        @include('partials.legal-footer')
     </div>
+
+    @include('partials.notify-poll')
 
     @stack('scripts')
 </body>

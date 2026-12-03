@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Track your order · {{ $shop->name }}</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/css/welcome.css'])
@@ -28,5 +28,6 @@
             <button class="btn btn-primary w-full" type="submit">Track order</button>
         </form>
     </main>
+    @include('partials.legal-footer')
 </body>
 </html>

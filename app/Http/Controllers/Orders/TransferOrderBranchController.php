@@ -8,6 +8,7 @@ use App\Models\PrintOrder;
 use App\Services\Orders\OrderWorkflowService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TransferOrderBranchController extends Controller
 {
@@ -20,7 +21,11 @@ class TransferOrderBranchController extends Controller
         $this->authorize('update', $order);
 
         $data = $request->validate([
-            'branch_id' => ['required', 'integer', 'exists:branches,id'],
+            'branch_id' => [
+                'required',
+                'integer',
+                Rule::exists('branches', 'id')->where('tenant_id', (int) $order->tenant_id),
+            ],
         ]);
 
         $branch = Branch::query()->findOrFail((int) $data['branch_id']);

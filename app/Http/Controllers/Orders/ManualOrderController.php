@@ -7,6 +7,7 @@ use App\Http\Requests\Orders\StoreManualOrderRequest;
 use App\Models\Company;
 use App\Models\PrintOrder;
 use App\Services\Orders\ManualOrderService;
+use App\Support\SubmissionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -28,7 +29,15 @@ class ManualOrderController extends Controller
         /** @var Company $company */
         $company = Company::query()->findOrFail(auth()->user()->company_id);
 
-        $order = $manualOrders->create($company, $request->user(), $request->validated());
+        $validated = $request->validated();
+        $duplicateKey = 'manual-order:'.$request->user()->id.':'.md5((string) json_encode($validated));
+        if (! app(SubmissionGuard::class)->claim($duplicateKey)) {
+            return redirect()
+                ->route('orders.index')
+                ->with('error', 'This looks like a duplicate, it was already saved.');
+        }
+
+        $order = $manualOrders->create($company, $request->user(), $validated);
 
         return redirect()
             ->route('orders.show', $order)

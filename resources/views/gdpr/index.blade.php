@@ -40,10 +40,11 @@
             </form>
         </section>
 
+        @can('manageGdprAnonymize')
         <section class="rounded border border-border bg-card p-4" aria-labelledby="gdpr-erase-heading">
             <h2 id="gdpr-erase-heading" class="text-lg font-semibold">Anonymize personal data</h2>
             <p class="mt-1 text-sm text-muted">Redacts PII in place. This cannot be undone. You cannot anonymize your own user account.</p>
-            <form method="post" action="{{ route('gdpr.anonymize') }}" class="mt-4 space-y-3" onsubmit="return confirm('Anonymize this subject? PII will be permanently redacted.');">
+            <form method="post" action="{{ route('gdpr.anonymize') }}" class="mt-4 space-y-3">
                 @csrf
                 <div>
                     <label for="erase_subject_type" class="block text-sm font-medium">Subject type</label>
@@ -56,10 +57,16 @@
                     <label for="erase_subject_id" class="block text-sm font-medium">Subject ID</label>
                     <input id="erase_subject_id" type="number" name="subject_id" min="1" required class="mt-1 w-full rounded border border-border px-3 py-2 text-sm">
                 </div>
+                <div>
+                    <label for="erase_confirmation" class="block text-sm font-medium">Type <span class="font-mono">ANONYMIZE</span> to confirm</label>
+                    <input id="erase_confirmation" type="text" name="confirmation" required autocomplete="off" class="mt-1 w-full rounded border border-border px-3 py-2 text-sm" placeholder="ANONYMIZE">
+                    @error('confirmation')<p class="mt-1 text-sm text-error">{{ $message }}</p>@enderror
+                </div>
                 <x-button variant="danger" type="submit">
                     Anonymize subject
                 </x-button>
             </form>
         </section>
+        @endcan
     </div>
 @endsection

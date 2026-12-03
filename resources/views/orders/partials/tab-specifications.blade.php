@@ -30,10 +30,13 @@
             <div><dt class="text-xs text-muted">Fulfillment</dt><dd class="mt-1">{{ $original['fulfillment_preference'] === 'delivery' ? 'Delivery' : 'Collect' }}</dd></div>
         @endif
         @if ($originalUsesPickup && ! empty($original['requested_deadline_at']))
-            <div><dt class="text-xs text-muted">Requested pickup</dt><dd class="mt-1">{{ RelataDate::friendly(\Illuminate\Support\Carbon::parse($original['requested_deadline_at'])) }}</dd></div>
+            <div><dt class="text-xs text-muted">{{ $originalType?->delivery_label ?? 'Requested pickup' }}</dt><dd class="mt-1">{{ RelataDate::friendly(\Illuminate\Support\Carbon::parse($original['requested_deadline_at'])) }}</dd></div>
         @endif
         @if (! empty($original['instructions']))
             <div class="sm:col-span-2"><dt class="text-xs text-muted">Instructions</dt><dd class="mt-1 whitespace-pre-line">{{ $original['instructions'] }}</dd></div>
+        @endif
+        @if (! empty($original['voice_note']))
+            <div class="sm:col-span-2"><dt class="text-xs text-muted">Voice note</dt><dd class="mt-1">{{ $original['voice_note'] }} — see the Files tab to listen.</dd></div>
         @endif
     </dl>
 </section>
@@ -149,7 +152,7 @@
     <section class="mt-5 rounded-xl border border-border bg-card p-5"><h2 class="font-semibold">Growth assignment &amp; deposit</h2><p class="mt-1 text-sm text-secondary">Assign the job and optionally override its deposit.</p>
         <div class="mt-3 grid gap-4 lg:grid-cols-2">
             @can('assign', $order)<form method="post" action="{{ route('orders.assign', $order) }}" class="space-y-2">@csrf<label class="form-label" for="assigned_to_user_id">Assigned staff</label><select id="assigned_to_user_id" name="assigned_to_user_id" class="crm-input"><option value="">Unassigned</option>@foreach ($assignableStaff ?? [] as $staff)<option value="{{ $staff->id }}" @selected((int) old('assigned_to_user_id', $order->assigned_to_user_id) === (int) $staff->id)>{{ $staff->name }}</option>@endforeach</select><p class="text-xs text-secondary">Currently: {{ $order->assignedTo?->name ?? 'Nobody' }}</p><button class="btn btn-secondary" type="submit">Save assignment</button></form>@endcan
-            @can('confirmPrice', $order)<form method="post" action="{{ route('orders.deposit-override', $order) }}" class="space-y-2">@csrf<label class="form-label" for="deposit_override_percent">Deposit override %</label><input id="deposit_override_percent" type="number" min="0" max="100" step="1" name="deposit_override_percent" class="crm-input" value="{{ old('deposit_override_percent', $order->deposit_override_percent) }}" placeholder="Shop rule: {{ $depositPercent ?? 0 }}%"><p class="text-xs text-secondary">Required now: GH₵ {{ number_format($depositRequired ?? 0, 2) }}. Leave blank to clear override.</p><button class="btn btn-secondary" type="submit">Save deposit override</button></form>@endcan
+            @can('overrideDeposit', $order)<form method="post" action="{{ route('orders.deposit-override', $order) }}" class="space-y-2">@csrf<label class="form-label" for="deposit_override_percent">Deposit override %</label><input id="deposit_override_percent" type="number" min="0" max="100" step="1" name="deposit_override_percent" class="crm-input" value="{{ old('deposit_override_percent', $order->deposit_override_percent) }}" placeholder="Shop rule: {{ $depositPercent ?? 0 }}%"><p class="text-xs text-secondary">Required now: GH₵ {{ number_format($depositRequired ?? 0, 2) }}. Leave blank to clear override.</p><button class="btn btn-secondary" type="submit">Save deposit override</button></form>@endcan
         </div>
     </section>
 @endif

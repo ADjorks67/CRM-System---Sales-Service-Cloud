@@ -44,7 +44,7 @@ class UpdateOrderDetailsRequest extends FormRequest
             'spec_files' => ['nullable', 'array'],
             'spec_files.*' => [
                 'file',
-                'max:102400',
+                'max:51200',
                 'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png,webp,heic,heif,cdr,psd,ai,eps,svg',
             ],
             'instructions' => ['nullable', 'string', 'max:5000'],

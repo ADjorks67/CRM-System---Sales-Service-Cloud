@@ -36,7 +36,7 @@ class UpdateOrderFileVisibilityRequest extends FormRequest
     {
         return [
             'share_with_customer' => ['required', 'boolean'],
-            'customer_label' => ['required', 'string', 'in:finished_work,proof,receipt,other'],
+            'customer_label' => ['required', 'string', 'in:finished_work,other'],
         ];
     }
 }

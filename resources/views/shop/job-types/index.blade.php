@@ -17,7 +17,7 @@
     @endif
 
     <div class="overflow-x-auto rounded border border-border bg-surface">
-        <table class="min-w-full text-sm">
+        <table class="crm-table-cards min-w-full text-sm">
             <thead class="border-b border-border text-left text-muted">
                 <tr>
                     <th class="px-3 py-3">Name</th>
@@ -32,21 +32,21 @@
             <tbody>
                 @foreach ($types as $type)
                     <tr class="border-t border-border">
-                        <td class="px-3 py-3 font-medium">{{ $type->name }}{{ $type->is_system ? '' : ' ' }}@if (! $type->is_system)<span class="text-xs text-muted">(custom)</span>@endif</td>
-                        <td class="px-3 py-3 text-muted"><code class="text-xs">{{ $type->key }}</code></td>
-                        <td class="px-3 py-3">{{ count($type->fields ?? []) }}</td>
-                        <td class="px-3 py-3 text-secondary">
+                        <td class="px-3 py-3 font-medium" data-label="Name">{{ $type->name }}{{ $type->is_system ? '' : ' ' }}@if (! $type->is_system)<span class="text-xs text-muted">(custom)</span>@endif</td>
+                        <td class="px-3 py-3 text-muted" data-label="Key"><code class="text-xs">{{ $type->key }}</code></td>
+                        <td class="px-3 py-3" data-label="Fields">{{ count($type->fields ?? []) }}</td>
+                        <td class="px-3 py-3 text-secondary" data-label="Pickup / qty">
                             {{ $type->uses_pickup ? 'Pickup' : 'No pickup' }} · {{ $type->uses_quantity ? 'Qty' : 'No qty' }}
                         </td>
-                        <td class="px-3 py-3">{{ $type->orders_count }}</td>
-                        <td class="px-3 py-3">
+                        <td class="px-3 py-3" data-label="Orders">{{ $type->orders_count }}</td>
+                        <td class="px-3 py-3" data-label="Status">
                             @if ($type->is_active)
                                 <span class="rounded-full border border-border bg-page px-2 py-0.5 text-xs">Active</span>
                             @else
                                 <span class="rounded-full border border-border bg-page px-2 py-0.5 text-xs text-muted">Inactive</span>
                             @endif
                         </td>
-                        <td class="px-3 py-3 text-right">
+                        <td class="px-3 py-3 text-right" data-label="">
                             <a class="text-accent underline" href="{{ route('shop.job-types.edit', $type) }}">Edit</a>
                         </td>
                     </tr>

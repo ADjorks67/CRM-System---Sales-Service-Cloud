@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
+use App\Services\Notifications\StaffNotificationService;
 use App\Support\Phone;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
@@ -27,10 +28,10 @@ class PublicOrderService
      * @param  array<string, mixed>  $data
      * @param  array<int, UploadedFile>  $files
      */
-    public function submit(Company $shop, array $data, array $files = []): PrintOrder
+    public function submit(Company $shop, array $data, array $files = [], ?UploadedFile $voiceNote = null): PrintOrder
     {
-        return $this->tenants->runAs((int) $shop->id, function () use ($shop, $data, $files): PrintOrder {
-            return DB::transaction(function () use ($shop, $data, $files): PrintOrder {
+        return $this->tenants->runAs((int) $shop->id, function () use ($shop, $data, $files, $voiceNote): PrintOrder {
+            return DB::transaction(function () use ($shop, $data, $files, $voiceNote): PrintOrder {
                 $branch = $this->resolveBranch($shop, $data['branch_id'] ?? null);
                 $phoneNormalized = Phone::normalizeGhana((string) $data['phone']);
 
@@ -105,6 +106,15 @@ class PublicOrderService
                     $order->forceFill(['specifications' => $specifications])->save();
                 }
 
+                $voiceNoteFile = null;
+                if ($voiceNote instanceof UploadedFile) {
+                    $voiceNoteFile = $this->artwork->attachOne($shop, $order, $voiceNote, 'customer');
+                    $extension = pathinfo((string) $voiceNoteFile->original_name, PATHINFO_EXTENSION);
+                    $voiceNoteFile->forceFill([
+                        'original_name' => 'Voice note'.($extension !== '' ? '.'.$extension : ''),
+                    ])->save();
+                }
+
                 // Snapshot the customer's original submission; staff edits never touch it.
                 $order->forceFill([
                     'original_request' => [
@@ -115,6 +125,7 @@ class PublicOrderService
                         'fulfillment_preference' => $data['fulfillment_preference'] ?? 'collect',
                         'requested_deadline_at' => $data['requested_deadline_at'] ?? null,
                         'delivery_address' => $data['delivery_address'] ?? null,
+                        'voice_note' => $voiceNoteFile?->original_name,
                         'source' => 'public',
                     ],
                 ])->save();
@@ -128,6 +139,8 @@ class PublicOrderService
                 ]);
 
                 $this->artwork->attachMany($shop, $order, $files, 'customer');
+
+                app(StaffNotificationService::class)->orderSubmitted($order);
 
                 return $order->fresh(['customer', 'branch', 'files']) ?? $order;
             });

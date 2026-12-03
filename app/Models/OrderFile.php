@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'tenant_id',
     'print_order_id',
+    'order_proof_id',
     'disk',
     'path',
     'original_name',
@@ -37,5 +38,10 @@ class OrderFile extends Model
     public function printOrder(): BelongsTo
     {
         return $this->belongsTo(PrintOrder::class);
+    }
+
+    public function proof(): BelongsTo
+    {
+        return $this->belongsTo(OrderProof::class, 'order_proof_id');
     }
 }

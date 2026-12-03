@@ -11,6 +11,7 @@ use App\Services\JobTypes\JobTypeCatalog;
 use App\Services\Orders\PublicOrderService;
 use App\Services\Pricing\PriceEstimateService;
 use App\Services\Slots\SlotAvailabilityService;
+use App\Support\SubmissionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -74,6 +75,18 @@ class PublicOrderController extends Controller
             'consent_text' => 'I agree that this shop may process my order details and files to fulfil my print job.',
         ];
 
+        $duplicateKey = 'public-order:'.$company->id.':'.md5((string) json_encode([
+            $payload['name'] ?? null,
+            $payload['phone'] ?? null,
+            $payload['job_type'] ?? null,
+            $payload['instructions'] ?? null,
+        ]));
+        if (! app(SubmissionGuard::class)->claim($duplicateKey, 120)) {
+            return redirect()
+                ->route('public.orders.create', ['shop' => $company->slug])
+                ->with('error', 'This looks like a duplicate, it was already saved. Check your confirmation or contact the shop.');
+        }
+
         // Pickup, fulfilment and quantity only apply when the job type uses them.
         $type = $request->resolvedJobType();
         if ($type !== null) {
@@ -87,7 +100,12 @@ class PublicOrderController extends Controller
             }
         }
 
-        $order = $orders->submit($company, $payload, $request->file('files', []) ?? []);
+        $order = $orders->submit(
+            $company,
+            $payload,
+            $request->file('files', []) ?? [],
+            $request->file('voice_note'),
+        );
 
         return redirect()
             ->route('public.orders.confirmation', [

@@ -41,20 +41,31 @@ test('welcome links guests to shop registration and login', function () {
         ->assertSee(route('legal.terms'), false);
 });
 
-test('welcome contact section respects missing contact email config', function () {
-    config(['relata.contact_email' => null]);
+test('welcome contact section respects missing contact config', function () {
+    config(['relata.contact.email' => null, 'relata.contact.whatsapp' => null]);
 
     $this->get('/')
         ->assertOk()
-        ->assertSee('RELATA_CONTACT_EMAIL', false)
-        ->assertDontSee('mailto:', false);
+        ->assertSee('RELATA_SUPPORT_EMAIL', false)
+        ->assertDontSee('mailto:', false)
+        ->assertDontSee('wa.me/', false);
 });
 
-test('welcome contact section shows configured email', function () {
-    config(['relata.contact_email' => 'shops@relata.test']);
+test('welcome contact section shows configured whatsapp and obfuscated email', function () {
+    config([
+        'relata.contact.display_name' => 'Relata Helpdesk',
+        'relata.contact.email' => 'shops@relata.test',
+        'relata.contact.whatsapp' => '233501234567',
+    ]);
 
     $this->get('/')
         ->assertOk()
-        ->assertSee('mailto:shops@relata.test', false)
-        ->assertSee('shops@relata.test', false);
+        ->assertSee('id="contact"', false)
+        ->assertSee('Talk to us')
+        ->assertSee('Message us on WhatsApp', false)
+        ->assertSee('wa.me/233501234567', false)
+        ->assertSee('Email us', false)
+        ->assertSee('Accra, Ghana', false)
+        ->assertDontSee('shops@relata.test', false)
+        ->assertDontSee('mailto:', false);
 });

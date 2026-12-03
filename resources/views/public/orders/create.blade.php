@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Order from {{ $shop->name }} — Relata</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
@@ -130,6 +130,25 @@
                         @error('instructions')<p class="form-error">{{ $message }}</p>@enderror
                     </div>
 
+                    <div class="sm:col-span-2" data-voice-note>
+                        <span class="form-label">Voice note <span class="opt">(optional)</span></span>
+                        <input type="file" id="voice_note" name="voice_note" class="sr-only" accept=".webm,.m4a,.mp3,.wav,.ogg,.aac,audio/*">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" class="btn btn-secondary min-h-11" data-vn-record>Record a voice note</button>
+                            <button type="button" class="btn btn-secondary min-h-11" data-vn-upload>Upload an audio file</button>
+                            <span data-vn-status class="text-sm text-[var(--text-secondary)]" role="status"></span>
+                        </div>
+                        <div data-vn-player class="mt-3 hidden items-center gap-3">
+                            <audio controls preload="none" data-vn-audio class="w-full max-w-md"></audio>
+                            <span data-vn-name class="text-sm text-[var(--text-secondary)]"></span>
+                            <button type="button" class="text-sm text-[var(--accent)] underline" data-vn-rerecord>Re-record</button>
+                            <button type="button" class="text-sm text-[var(--danger)] underline" data-vn-delete>Delete</button>
+                        </div>
+                        <p class="form-help">Up to 3 minutes and 15 MB. The shop can listen and add a summary for you.</p>
+                        @error('voice_note')<p class="form-error">{{ $message }}</p>@enderror
+                        @error('voice_note.*')<p class="form-error">{{ $message }}</p>@enderror
+                    </div>
+
                     <div class="sm:col-span-2" data-slot-picker data-pickup-block>
                         <div class="{{ $selectedJobTypeModel?->uses_pickup ? '' : 'hidden' }}" data-pickup-inner>
                         <label class="form-label" for="slot-picker-toggle">Requested pickup day &amp; time</label>
@@ -214,7 +233,7 @@
                         <p class="mt-1 hidden text-sm font-medium text-[var(--text)] sm:block">Drag and drop files here, or browse</p>
                         <p class="mt-1 text-sm text-[var(--accent)] underline sm:hidden">Browse photos &amp; files</p>
                         <p class="mt-1 hidden text-sm text-[var(--text-muted)] sm:block">or <span class="text-[var(--accent)] underline">browse your device</span></p>
-                        <p id="file-help" class="mt-3 text-xs text-[var(--text-muted)]">PDF, Word (.doc/.docx), JPG, PNG, WebP, HEIC, AI, PSD, EPS, CDR, SVG · up to 10 files · 100 MB each</p>
+                        <p id="file-help" class="mt-3 text-xs text-[var(--text-muted)]">PDF, Word (.doc/.docx), JPG, PNG, WebP, HEIC, AI, PSD, EPS, CDR, SVG · up to 10 files · 50 MB each</p>
                     </div>
                 </div>
 
@@ -228,6 +247,9 @@
                     <input type="checkbox" name="consent" value="1" class="mt-1 size-4 rounded border-[var(--border)]" required @checked(old('consent'))>
                     <span>I agree that {{ $shop->name }} may use my details and files to complete this order. <span class="req">*</span></span>
                 </label>
+                <p class="mt-2 text-xs text-[var(--text-muted)]">
+                    {{ $shop->name }} is the business collecting your personal data for this order — see its <a class="text-[var(--accent)] underline" href="{{ route('legal.privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>.
+                </p>
                 @error('consent')<p class="form-error">{{ $message }}</p>@enderror
 
                 <button type="submit" id="order-submit" class="btn btn-primary mt-4 min-h-11 w-full">
@@ -248,7 +270,7 @@
             const jobType = document.getElementById('job_type');
             const quantity = document.getElementById('quantity');
             const estimateBanner = document.getElementById('estimate-banner');
-            const maxBytes = 100 * 1024 * 1024;
+            const maxBytes = 50 * 1024 * 1024;
             const allowed = new Set(['pdf','doc','docx','ppt','pptx','xls','xlsx','jpg','jpeg','png','webp','heic','heif','cdr','psd','ai','eps','svg']);
             let selected = [];
 
@@ -303,7 +325,7 @@
                         return;
                     }
                     if (file.size > maxBytes) {
-                        alert(file.name + ' is larger than 100 MB.');
+                        alert(file.name + ' is larger than 50 MB. Please compress it or share a link instead.');
                         return;
                     }
                     if (selected.length >= 10) {
@@ -490,6 +512,215 @@
                 submit.querySelector('[data-loading]').classList.remove('hidden');
             });
 
+            (function initVoiceNote() {
+                const root = document.querySelector('[data-voice-note]');
+                if (!root) return;
+                const input = document.getElementById('voice_note');
+                const recordBtn = root.querySelector('[data-vn-record]');
+                const uploadBtn = root.querySelector('[data-vn-upload]');
+                const statusEl = root.querySelector('[data-vn-status]');
+                const player = root.querySelector('[data-vn-player]');
+                const audioEl = root.querySelector('[data-vn-audio]');
+                const nameEl = root.querySelector('[data-vn-name]');
+                const rerecordBtn = root.querySelector('[data-vn-rerecord]');
+                const deleteBtn = root.querySelector('[data-vn-delete]');
+
+                const MAX_SECONDS = 180;
+                const MAX_BYTES = 15 * 1024 * 1024;
+                const AUDIO_EXTENSIONS = ['webm', 'm4a', 'mp3', 'wav', 'ogg', 'aac'];
+                let recorder = null;
+                let micStream = null;
+                let chunks = [];
+                let timer = null;
+                let seconds = 0;
+                let objectUrl = null;
+                let discarding = false;
+
+                function setStatus(message, isError) {
+                    statusEl.textContent = message || '';
+                    statusEl.classList.toggle('text-[var(--danger)]', !!isError);
+                }
+
+                function formatTime(total) {
+                    return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+                }
+
+                function stopTimer() {
+                    if (timer) { clearInterval(timer); timer = null; }
+                }
+
+                function stopMic() {
+                    if (micStream) {
+                        micStream.getTracks().forEach((track) => track.stop());
+                        micStream = null;
+                    }
+                }
+
+                function revokeAudio() {
+                    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+                    audioEl.removeAttribute('src');
+                    audioEl.load();
+                }
+
+                function clearSelection() {
+                    input.value = '';
+                    revokeAudio();
+                    player.classList.add('hidden');
+                    player.classList.remove('flex');
+                    nameEl.textContent = '';
+                    recordBtn.textContent = 'Record a voice note';
+                    setStatus('');
+                }
+
+                function showFile(file) {
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    if (!AUDIO_EXTENSIONS.includes(ext)) {
+                        setStatus('That file is not a supported audio format. Use WebM, M4A, MP3, WAV, OGG, or AAC.', true);
+                        return;
+                    }
+                    if (file.size > MAX_BYTES) {
+                        setStatus('Audio files must be 15 MB or smaller. Please choose a shorter recording.', true);
+                        return;
+                    }
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    input.files = dt.files;
+                    revokeAudio();
+                    objectUrl = URL.createObjectURL(file);
+                    audioEl.src = objectUrl;
+                    nameEl.textContent = file.name + ' · ' + formatBytes(file.size);
+                    player.classList.remove('hidden');
+                    player.classList.add('flex');
+                    setStatus('Voice note ready. Listen back, then press Submit order.');
+                }
+
+                function pickRecordingOptions() {
+                    const candidates = [
+                        ['audio/webm;codecs=opus', 'webm'],
+                        ['audio/webm', 'webm'],
+                        ['audio/mp4', 'm4a'],
+                        ['audio/aac', 'aac'],
+                    ];
+                    if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+                        for (const [mime, ext] of candidates) {
+                            if (MediaRecorder.isTypeSupported(mime)) return { mime: mime, ext: ext };
+                        }
+                    }
+                    return { mime: '', ext: 'webm' };
+                }
+
+                function finishRecording(ext) {
+                    stopTimer();
+                    stopMic();
+                    recordBtn.textContent = 'Record a voice note';
+                    const type = recorder && recorder.mimeType ? recorder.mimeType : 'audio/webm';
+                    const blob = new Blob(chunks, { type: type });
+                    chunks = [];
+                    if (discarding) {
+                        discarding = false;
+                        clearSelection();
+                        return;
+                    }
+                    if (!blob.size) {
+                        setStatus('Recording failed — nothing was captured. Please try again or upload an audio file.', true);
+                        return;
+                    }
+                    const file = new File([blob], 'voice-note-' + Date.now() + '.' + ext, { type: type });
+                    showFile(file);
+                }
+
+                recordBtn.addEventListener('click', async () => {
+                    if (recorder && recorder.state === 'recording') {
+                        recorder.stop();
+                        return;
+                    }
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+                        setStatus('Recording is not supported on this browser. You can still upload an audio file instead.', true);
+                        return;
+                    }
+                    clearSelection();
+                    setStatus('Requesting microphone…');
+                    try {
+                        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    } catch (error) {
+                        setStatus('Microphone access was blocked. You can still upload an audio file instead.', true);
+                        return;
+                    }
+                    const options = pickRecordingOptions();
+                    try {
+                        recorder = options.mime
+                            ? new MediaRecorder(micStream, { mimeType: options.mime })
+                            : new MediaRecorder(micStream);
+                    } catch (error) {
+                        stopMic();
+                        setStatus('Recording failed on this device. Please upload an audio file instead.', true);
+                        return;
+                    }
+                    chunks = [];
+                    recorder.ondataavailable = (event) => {
+                        if (event.data && event.data.size) chunks.push(event.data);
+                    };
+                    recorder.onstop = () => finishRecording(options.ext);
+                    recorder.onerror = () => {
+                        stopTimer();
+                        stopMic();
+                        recordBtn.textContent = 'Record a voice note';
+                        setStatus('Recording failed. Please try again or upload an audio file.', true);
+                    };
+                    recorder.start();
+                    seconds = 0;
+                    setStatus('Recording… 0:00 (max 3:00)');
+                    recordBtn.textContent = 'Stop recording';
+                    timer = setInterval(() => {
+                        seconds += 1;
+                        if (seconds >= MAX_SECONDS) {
+                            setStatus('Maximum 3 minutes reached — saving your note…');
+                            recorder.stop();
+                            return;
+                        }
+                        setStatus('Recording… ' + formatTime(seconds) + ' / 3:00');
+                    }, 1000);
+                });
+
+                uploadBtn.addEventListener('click', () => input.click());
+                input.addEventListener('change', () => {
+                    const file = input.files && input.files[0];
+                    if (file) showFile(file);
+                });
+
+                rerecordBtn.addEventListener('click', () => {
+                    if (recorder && recorder.state === 'recording') {
+                        discarding = true;
+                        recorder.stop();
+                        stopTimer();
+                        stopMic();
+                        recordBtn.textContent = 'Record a voice note';
+                        clearSelection();
+                        return;
+                    }
+                    clearSelection();
+                    recordBtn.click();
+                });
+
+                deleteBtn.addEventListener('click', () => {
+                    if (recorder && recorder.state === 'recording') {
+                        discarding = true;
+                        recorder.stop();
+                        stopTimer();
+                        stopMic();
+                    }
+                    clearSelection();
+                });
+
+                form.addEventListener('submit', (event) => {
+                    if (recorder && recorder.state === 'recording') {
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        setStatus('Your voice note is still recording — press Stop recording, listen back, then submit.', true);
+                    }
+                }, true);
+            })();
+
             (function initSlotPicker() {
                 const root = document.querySelector('[data-slot-picker]');
                 const panel = document.getElementById('slot-picker-panel');
@@ -616,5 +847,6 @@
             })();
         })();
     </script>
+    @include('partials.legal-footer')
 </body>
 </html>

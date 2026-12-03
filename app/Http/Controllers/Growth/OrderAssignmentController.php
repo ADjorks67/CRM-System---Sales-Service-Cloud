@@ -8,6 +8,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
+use App\Support\SubmissionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -31,6 +32,13 @@ class OrderAssignmentController extends Controller
             }
             abort_unless($assignee->branch_id === null || (int) $assignee->branch_id === (int) $order->branch_id, 403);
             abort_if($assignee->hasRole(RoleSlug::ShopOwner), 422);
+        }
+
+        $duplicateKey = 'order-assign:'.$request->user()->id.':'.$order->id.':'.md5((string) json_encode($data));
+        if (! app(SubmissionGuard::class)->claim($duplicateKey)) {
+            return redirect()
+                ->to(route('orders.show', $order).'#details')
+                ->with('error', 'This looks like a duplicate, it was already saved.');
         }
 
         $order->forceFill(['assigned_to_user_id' => $assigneeId])->save();

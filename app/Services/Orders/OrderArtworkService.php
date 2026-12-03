@@ -23,7 +23,13 @@ class OrderArtworkService
         'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
         'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif',
         'cdr', 'psd', 'ai', 'eps', 'svg',
+        'txt', 'csv', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'webm',
     ];
+
+    /**
+     * @var list<string>
+     */
+    private const VOICE_NOTE_EXTENSIONS = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'webm'];
 
     public function __construct(
         private readonly TenantFilePath $paths,
@@ -83,6 +89,22 @@ class OrderArtworkService
             ? strlen($converted['contents'])
             : ($upload->getSize() ?: 0);
         $source = in_array($source, ['customer', 'shop'], true) ? $source : 'shop';
+        $kind = in_array($extension, self::VOICE_NOTE_EXTENSIONS, true) ? 'voice_note' : 'artwork';
+
+        if ($kind === 'voice_note') {
+            if ($sizeBytes > 15 * 1024 * 1024) {
+                throw ValidationException::withMessages([
+                    'files' => 'Voice notes must be 15 MB or smaller. Please record a shorter note.',
+                ]);
+            }
+
+            if ($order->files()->where('kind', 'voice_note')->exists()) {
+                throw ValidationException::withMessages([
+                    'files' => 'This order already has a voice note. Remove it before adding another.',
+                ]);
+            }
+        }
+
         $visibility = $source === 'customer'
             ? 'customer_upload'
             : (in_array($visibility, ['internal', 'shared_with_customer'], true) ? $visibility : 'internal');
@@ -98,7 +120,7 @@ class OrderArtworkService
             'original_name' => $originalName,
             'mime_type' => $detectedMime,
             'size_bytes' => $sizeBytes,
-            'kind' => 'artwork',
+            'kind' => $kind,
             'source' => $source,
             'visibility' => $visibility,
             'customer_label' => $customerLabel,

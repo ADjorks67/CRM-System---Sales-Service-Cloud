@@ -36,15 +36,20 @@
     $canOpenTeam = $hasGrowth && ($isOwner || $isBranchManager);
     $canOpenUsers = $isOwner && ! $hasGrowth;
     $isShopAssistant = $user?->hasRole(RoleSlug::ShopAssistant) ?? false;
+    $canSignReceipts = $isRelataShop && $user?->canSignReceipts();
     $canViewCustomers = $isOwner || $isShopAssistant || ($hasGrowth && ($isBranchManager || $user?->hasRole(RoleSlug::Designer) || $user?->hasRole(RoleSlug::Production) || $user?->hasRole(RoleSlug::Cashier)));
     $canOpenPayments = ! $hasGrowth && ($isOwner || $isShopAssistant);
+
+    $navBadges = $isRelataShop && $user
+        ? app(\App\Services\Notifications\StaffNotificationService::class)->badgeCounts($user)
+        : ['orders' => 0, 'payments' => 0];
 
     $navGroups = $isRelataShop
         ? [
             'Shop' => array_values(array_filter([
-                ['label' => 'Orders', 'route' => 'orders.index', 'match' => 'orders.*', 'icon' => 'package'],
+                ['label' => 'Orders', 'route' => 'orders.index', 'match' => 'orders.*', 'icon' => 'package', 'badge' => 'orders'],
                 $canViewCustomers ? ['label' => 'Customers', 'route' => 'customers.index', 'match' => 'customers.*', 'icon' => 'contacts'] : null,
-                $canOpenPayments ? ['label' => 'Payments', 'route' => 'payments.index', 'match' => 'payments.*', 'icon' => 'credit-card'] : null,
+                $canOpenPayments ? ['label' => 'Payments', 'route' => 'payments.index', 'match' => 'payments.*', 'icon' => 'credit-card', 'badge' => 'payments'] : null,
                 $canOpenPayments ? ['label' => 'History', 'route' => 'history.index', 'match' => 'history.*', 'icon' => 'clock'] : null,
                 $canViewInsights ? ['label' => 'Insights', 'route' => 'insights.index', 'match' => 'insights.*', 'icon' => 'reports'] : null,
                 $canOpenUsers ? ['label' => 'Users', 'route' => 'users.index', 'match' => 'users.*', 'icon' => 'users'] : null,
@@ -59,6 +64,7 @@
                 $isOwner ? ['label' => 'Billing', 'route' => 'billing.index', 'match' => 'billing.*', 'icon' => 'credit-card'] : null,
                 $isOwner ? ['label' => 'Settings', 'route' => 'shop.settings.edit', 'match' => ['shop.settings.*', 'setup.wizard*', 'price-list.*'], 'icon' => 'settings'] : null,
                 $isShopAssistant && ! $hasGrowth ? ['label' => 'Settings', 'route' => 'account.settings.edit', 'match' => 'account.settings.*', 'icon' => 'settings'] : null,
+                $canSignReceipts ? ['label' => 'Signature', 'route' => 'account.signature.edit', 'match' => 'account.signature.*', 'icon' => 'pen'] : null,
             ])),
         ]
         : ($user?->isPlatformAdmin()
@@ -138,6 +144,14 @@
                                 <span class="nav-label">{{ $item['label'] }}</span>
                                 @if (! empty($item['growth']))
                                     <span class="nav-count" title="Growth plan">Growth</span>
+                                @endif
+                                @if (! empty($item['badge']))
+                                    <span
+                                        class="nav-alert"
+                                        id="nav-badge-{{ $item['badge'] }}"
+                                        aria-label="{{ $navBadges[$item['badge']] ?? 0 }} waiting"
+                                        @if (($navBadges[$item['badge']] ?? 0) < 1) style="display:none" @endif
+                                    >{{ ($navBadges[$item['badge']] ?? 0) > 99 ? '99+' : ($navBadges[$item['badge']] ?? 0) }}</span>
                                 @endif
                             </a>
                         </li>

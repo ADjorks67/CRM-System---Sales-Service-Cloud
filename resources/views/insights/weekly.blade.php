@@ -116,6 +116,9 @@
                 @else
                     <p class="mt-2 text-sm leading-6 text-secondary">No job type has been recorded for orders received this week.</p>
                 @endif
+                @if ((($insights['unassigned_orders'] ?? 0) + ($insights['unassigned_payments'] ?? 0)) > 0)
+                    <p class="mt-3 border-t border-border pt-3 text-xs text-muted">Unassigned: {{ $insights['unassigned_orders'] }} {{ $insights['unassigned_orders'] === 1 ? 'order' : 'orders' }} and {{ $insights['unassigned_payments'] }} {{ $insights['unassigned_payments'] === 1 ? 'payment' : 'payments' }} have a missing or invalid branch and are excluded from these totals.</p>
+                @endif
                 <p class="mt-3 border-t border-border pt-3 text-xs text-muted">Customer payment claims awaiting review are excluded from collected totals.</p>
             </article>
         </section>

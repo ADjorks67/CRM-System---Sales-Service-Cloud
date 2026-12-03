@@ -25,6 +25,7 @@ body.welcome-page {
     font-family: Manrope, 'Segoe UI', Arial, sans-serif;
     font-weight: 600;
     line-height: 1.55;
+    overflow-wrap: break-word;
 }
 
 body.nav-open {
@@ -107,6 +108,7 @@ code {
     position: sticky;
     top: 0;
     z-index: 50;
+    padding-top: env(safe-area-inset-top);
     background: color-mix(in srgb, var(--welcome-bg) 92%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--welcome-border);
@@ -461,7 +463,7 @@ code {
 }
 
 .feature-grid {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 }
 
 .feature-card,
@@ -505,7 +507,7 @@ code {
 }
 
 .steps-grid {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 }
 
 .step-number {
@@ -518,7 +520,7 @@ code {
 }
 
 .pricing-grid {
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     align-items: stretch;
 }
 
@@ -604,6 +606,41 @@ code {
     color: var(--welcome-green);
     text-decoration: none;
     word-break: break-word;
+}
+
+.contact-cards {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+
+.contact-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background: var(--welcome-surface);
+    border: 1px solid var(--welcome-border);
+    border-radius: 16px;
+    padding: 1.25rem;
+}
+
+.contact-card h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.contact-card p {
+    margin: 0;
+    color: var(--welcome-muted);
+    font-weight: 500;
+    font-size: 0.95rem;
+}
+
+.contact-card .btn {
+    align-self: flex-start;
+    margin-top: auto;
+    padding-top: 0.25rem;
 }
 
 .site-footer {

@@ -109,18 +109,18 @@ test('staff can change an artwork visibility and the change is recorded in order
         'tenant_id' => $shop->id,
         'print_order_id' => $order->id,
         'visibility' => 'internal',
-        'customer_label' => 'proof',
+        'customer_label' => 'other',
     ]);
 
     $this->actingAs($owner)
         ->put(route('orders.files.visibility', [$order, $file]), [
             'share_with_customer' => '1',
-            'customer_label' => 'proof',
+            'customer_label' => 'other',
         ])
         ->assertRedirect(route('orders.show', $order).'#files');
 
     expect($file->fresh()->visibility)->toBe('shared_with_customer')
-        ->and($file->fresh()->customer_label)->toBe('proof')
+        ->and($file->fresh()->customer_label)->toBe('other')
         ->and(OrderStatusHistory::query()->withoutGlobalScopes()->where('tenant_id', $shop->id)->where('print_order_id', $order->id)->where('note', 'File shared with customer')->exists())->toBeTrue();
 });
 

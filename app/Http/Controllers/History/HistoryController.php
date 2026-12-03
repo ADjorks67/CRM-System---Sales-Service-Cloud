@@ -10,6 +10,7 @@ use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\Orders\ManualOrderService;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ use Illuminate\View\View;
 
 class HistoryController extends Controller
 {
-    public function __construct(private readonly EntitlementService $entitlements) {}
+    public function __construct(
+        private readonly EntitlementService $entitlements,
+        private readonly ActiveBranch $activeBranch,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -138,9 +142,11 @@ class HistoryController extends Controller
     {
         $query->where('status', PrintOrderStatus::Completed->value);
 
-        if ($user->isShopOwner() && ($branchId = session('relata.active_branch_id'))) {
-            $query->where('branch_id', (int) $branchId);
-        }
+        $this->activeBranch->applyToOrders(
+            $query,
+            $user->company_id !== null ? $this->activeBranch->idFor($user) : null,
+            (int) $user->company_id
+        );
 
         return $query;
     }

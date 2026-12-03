@@ -73,12 +73,57 @@
                 </form>
             @endif
             @if ($isRelataShop)
-                <div class="hidden items-center gap-1.5 xl:flex">
-                    <x-button variant="primary" class="btn-new-order" :href="route('orders.manual.create')"><x-icon name="plus" :size="16" /> New order</x-button>
+                <div class="flex items-center gap-1.5">
+                    <x-button variant="primary" class="btn-new-order" :href="route('orders.manual.create')"><x-icon name="plus" :size="16" /><span class="hidden sm:inline">New order</span></x-button>
                 </div>
             @endif
 
             <div class="flex items-center gap-2">
+                @if ($isRelataShop)
+                    @php
+                        $notifyUser = auth()->user();
+                        $notifyService = app(\App\Services\Notifications\StaffNotificationService::class);
+                        $unreadNotifications = $notifyUser ? $notifyService->unreadCount($notifyUser) : 0;
+                        $recentNotifications = $notifyUser ? $notifyService->recentEvents($notifyUser, 15) : collect();
+                    @endphp
+                    <div class="relative">
+                        <details id="notify-bell" class="relative">
+                            <summary class="btn btn-icon relative cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="Notifications" title="Notifications">
+                                <x-icon name="bell" :size="20" />
+                                <span
+                                    id="bell-unread"
+                                    class="nav-alert"
+                                    style="position:absolute;top:2px;right:2px;min-width:1rem;height:1rem;line-height:1rem;font-size:10px;{{ $unreadNotifications < 1 ? 'display:none' : '' }}"
+                                >{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
+                            </summary>
+                            <div class="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card text-sm shadow-lg">
+                                <div class="flex items-center justify-between border-b border-border px-3 py-2">
+                                    <p class="text-xs font-semibold text-text">Notifications</p>
+                                    <form method="post" action="{{ route('notifications.read-all') }}">
+                                        @csrf
+                                        <button type="submit" class="text-xs font-medium text-secondary hover:underline">Mark all as read</button>
+                                    </form>
+                                </div>
+                                <div id="bell-list" class="max-h-96 overflow-y-auto">
+                                    @forelse ($recentNotifications as $notification)
+                                        <a
+                                            href="{{ route('notifications.open', $notification->id) }}"
+                                            class="block border-b border-border/60 px-3 py-2 text-text no-underline last:border-b-0 hover:bg-surface {{ $notification->read_at ? '' : 'bg-secondary/5' }}"
+                                            data-notify-id="{{ $notification->id }}"
+                                        >
+                                            <p class="text-sm leading-snug">{{ $notification->data['message'] ?? '' }}</p>
+                                            <p class="mt-0.5 text-xs text-muted">
+                                                {{ $notification->data['reference'] ?? '' }} · {{ $notification->created_at?->diffForHumans() }}
+                                            </p>
+                                        </a>
+                                    @empty
+                                        <p class="px-3 py-4 text-sm text-muted">No notifications in the last 30 days.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                @endif
                 <button
                     type="button"
                     id="crm-theme-toggle"

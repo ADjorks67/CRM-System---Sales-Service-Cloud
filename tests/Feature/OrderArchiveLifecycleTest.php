@@ -10,6 +10,7 @@ use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->seed(RolePermissionSeeder::class);
@@ -87,6 +88,9 @@ test('history contains only completed tenant jobs and reorder creates a new job 
         'path' => 'shops/'.$shop->id.'/artwork/original.pdf',
         'original_name' => 'original.pdf',
     ]);
+    Storage::fake('tenant_files');
+    Storage::disk('tenant_files')
+        ->put('shops/'.$shop->id.'/artwork/original.pdf', 'PDF-CONTENT');
     PrintOrder::factory()->create(['tenant_id' => $shop->id, 'status' => PrintOrderStatus::Production, 'reference' => 'ARCH-STILL-OPEN']);
     $otherShop = Company::factory()->create(['setup_completed' => true]);
     PrintOrder::factory()->create(['tenant_id' => $otherShop->id, 'status' => PrintOrderStatus::Completed, 'reference' => 'ARCH-OTHER-TENANT']);
@@ -103,7 +107,7 @@ test('history contains only completed tenant jobs and reorder creates a new job 
         ->and($orders->last()->status)->toBe(PrintOrderStatus::NewRequest)
         ->and($orders->last()->job_type)->toBe('flyers')
         ->and((int) $orders->last()->quantity)->toBe(25)
-        ->and($orders->last()->files()->withoutGlobalScopes()->first()?->path)->toBe('shops/'.$shop->id.'/artwork/original.pdf')
+        ->and($orders->last()->files()->withoutGlobalScopes()->first()?->path)->not->toBe('shops/'.$shop->id.'/artwork/original.pdf')
         ->and(Customer::withoutGlobalScopes()->where('tenant_id', $shop->id)->whereKey($customer->id)->count())->toBe(1);
 });
 

@@ -3,9 +3,6 @@
 @section('title', 'Record payment · '.config('app.name'))
 
 @section('content')
-    @php
-        use App\Enums\PaymentMethod;
-    @endphp
     <div class="mx-auto max-w-3xl space-y-6">
         <header>
             <a href="{{ route('payments.record.orders') }}" class="text-sm text-secondary hover:text-primary">← Choose another order</a>
@@ -30,7 +27,7 @@
                 <div>
                     <label class="form-label" for="method">Payment method</label>
                     <select id="method" name="method" required class="crm-input">
-                        @foreach (PaymentMethod::cases() as $method)
+                        @foreach ($paymentMethods as $method)
                             <option value="{{ $method->value }}" @selected(old('method', 'cash') === $method->value)>{{ $method->label() }}</option>
                         @endforeach
                     </select>
@@ -50,6 +47,11 @@
                     <label class="form-label" for="notes">Notes <span class="opt">(optional)</span></label>
                     <textarea id="notes" name="notes" maxlength="2000" rows="2" class="crm-input">{{ old('notes') }}</textarea>
                     @error('notes')<p class="form-error">{{ $message }}</p>@enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="form-label" for="overpayment_reason">Overpayment reason <span class="opt">(owner only, when paying more than the balance)</span></label>
+                    <input id="overpayment_reason" name="overpayment_reason" maxlength="500" value="{{ old('overpayment_reason') }}" class="crm-input" placeholder="Required only when the amount is more than GH₵ {{ $order->balanceDue() }}">
+                    @error('overpayment_reason')<p class="form-error">{{ $message }}</p>@enderror
                 </div>
             </div>
             <div class="flex flex-wrap justify-end gap-2">

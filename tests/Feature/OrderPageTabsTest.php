@@ -1,10 +1,14 @@
 <?php
 
+use App\Enums\PaymentRecordingStatus;
 use App\Enums\PrintOrderStatus;
 use App\Enums\RoleSlug;
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\OrderFile;
+use App\Models\OrderPayment;
+use App\Models\OrderReceipt;
 use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
@@ -38,12 +42,14 @@ test('order show page has tabs summary and customer files section', function () 
         ->get(route('orders.show', $order))
         ->assertOk()
         ->assertSee('Review and confirm', false)
-        ->assertSee('Job specifications', false)
+        ->assertSee('Agreed details', false)
         ->assertSee('Activity', false)
         ->assertSee('Files', false)
         ->assertDontSee('id="tab-payments"', false)
         ->assertDontSee('id="tab-history"', false)
         ->assertSee('Payment summary', false)
+        ->assertSee('View payments', false)
+        ->assertSee(route('payments.index', ['order' => $order->id]), false)
         ->assertSee(route('payments.record.order', $order), false)
         ->assertSee('Customer files', false)
         ->assertSee('customer-brief.pdf', false)
@@ -150,4 +156,110 @@ test('proofs tab hidden for non design jobs without proofs', function () {
         ->get(route('orders.show', $order))
         ->assertOk()
         ->assertDontSee('id="tab-proofs"', false);
+});
+
+test('order page has no payments tab and the summary links to the filtered payments view', function () {
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $staff = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
+    $order = PrintOrder::factory()->create(['tenant_id' => $shop->id]);
+
+    $response = $this->actingAs($staff)->get(route('orders.show', $order));
+
+    $response->assertOk()
+        ->assertDontSee('id="tab-payments"', false)
+        ->assertDontSee('id="panel-payments"', false)
+        ->assertSee('Payment summary', false)
+        ->assertSee('View payments', false)
+        ->assertSee(route('payments.index', ['order' => $order->id]), false);
+});
+
+test('fully paid order shows one paid pill, receipt buttons and no record payment button', function () {
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $staff = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
+    $order = PrintOrder::factory()->create([
+        'tenant_id' => $shop->id,
+        'quoted_amount' => 100,
+        'amount_paid' => 100,
+        'payment_status' => 'paid',
+    ]);
+    OrderReceipt::factory()->create([
+        'tenant_id' => $shop->id,
+        'print_order_id' => $order->id,
+        'receipt_number' => 'RC-0042',
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('orders.show', $order))
+        ->assertOk()
+        ->assertSee('Paid in full')
+        ->assertSee('RC-0042')
+        ->assertSee(route('orders.receipts.show', $order), false)
+        ->assertSee(route('orders.receipts.pdf', $order), false)
+        ->assertDontSee(route('payments.record.order', $order), false);
+});
+
+test('payments workspace filtered by order lists its payments with reverse and receipt access', function () {
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $staff = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
+    $order = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'quoted_amount' => 100]);
+    $otherOrder = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'quoted_amount' => 50]);
+
+    OrderPayment::factory()->create([
+        'tenant_id' => $shop->id,
+        'print_order_id' => $order->id,
+        'amount' => 40,
+        'reference' => 'ORDER-A-PAY',
+        'recording_status' => PaymentRecordingStatus::Recorded,
+    ]);
+    OrderPayment::factory()->create([
+        'tenant_id' => $shop->id,
+        'print_order_id' => $otherOrder->id,
+        'amount' => 50,
+        'reference' => 'ORDER-B-PAY',
+        'recording_status' => PaymentRecordingStatus::Recorded,
+    ]);
+    OrderReceipt::factory()->create([
+        'tenant_id' => $shop->id,
+        'print_order_id' => $order->id,
+        'receipt_number' => 'RC-0007',
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('payments.index', ['order' => $order->id]))
+        ->assertOk()
+        ->assertSee('Payments for order', false)
+        ->assertSee('ORDER-A-PAY')
+        ->assertSee('RC-0007')
+        ->assertSee(route('orders.receipts.show', $order), false)
+        ->assertSee('Reverse this payment')
+        ->assertDontSee('ORDER-B-PAY');
+});
+
+test('payments workspace order filter respects branch and tenant scope', function () {
+    $shop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($shop);
+    $branchA = Branch::factory()->create(['tenant_id' => $shop->id, 'status' => 'live']);
+    $branchB = Branch::factory()->create(['tenant_id' => $shop->id, 'status' => 'live']);
+    $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([
+        'company_id' => $shop->id,
+        'branch_id' => $branchA->id,
+    ]);
+    $orderB = PrintOrder::factory()->create([
+        'tenant_id' => $shop->id,
+        'branch_id' => $branchB->id,
+    ]);
+    $otherShop = Company::factory()->create(['setup_completed' => true]);
+    app(EntitlementService::class)->ensureStarterSubscription($otherShop);
+    $foreignOrder = PrintOrder::factory()->create(['tenant_id' => $otherShop->id]);
+
+    $this->actingAs($manager)
+        ->get(route('payments.index', ['order' => $orderB->id]))
+        ->assertNotFound();
+
+    $this->actingAs($manager)
+        ->get(route('payments.index', ['order' => $foreignOrder->id]))
+        ->assertNotFound();
 });

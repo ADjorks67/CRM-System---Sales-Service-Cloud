@@ -11,7 +11,7 @@
             @forelse ($data['payments'] as $payment)
                 <li class="flex justify-between gap-3">
                     <span>GH₵ {{ number_format((float) $payment->amount, 2) }} · {{ $payment->printOrder?->reference }}</span>
-                    <a class="text-accent underline" href="{{ route('orders.show', $payment->printOrder) }}#payments">Open</a>
+                    <a class="text-accent underline" href="{{ route('payments.index', ['order' => $payment->print_order_id]) }}">Open</a>
                 </li>
             @empty
                 <li class="text-secondary">No claims waiting.</li>

@@ -37,17 +37,15 @@ test('shop settings shows weekly opening hours schedule', function (): void {
         ->assertSee('Opening hours')
         ->assertSee('Monday')
         ->assertSee('Sunday')
-        ->assertSee('Opening hours notes')
-        ->assertSee('Mon–Sat 8am–6pm'); // legacy text migrated into notes
+        ->assertDontSee('Opening hours notes');
 });
 
-test('owner can save weekly schedule and notes', function (): void {
+test('owner can save weekly schedule', function (): void {
     $owner = shopOwnerWithSettings();
 
     $payload = [
         'name' => $owner->company->name,
         'phone' => '0241112233',
-        'opening_hours_notes' => 'Orders after 5pm go to the next working day.',
         'opening_hours_schedule' => [
             'monday' => ['open' => '1', 'opens_at' => '08:00', 'closes_at' => '17:00'],
             'tuesday' => ['open' => '1', 'opens_at' => '08:00', 'closes_at' => '17:00'],
@@ -69,8 +67,8 @@ test('owner can save weekly schedule and notes', function (): void {
     expect($settings['opening_hours_schedule']['sunday']['open'])->toBeFalse()
         ->and($settings['opening_hours_schedule']['saturday']['opens_at'])->toBe('09:00')
         ->and($settings['opening_hours_schedule']['saturday']['closes_at'])->toBe('14:00')
-        ->and($settings['opening_hours_notes'])->toBe('Orders after 5pm go to the next working day.')
-        ->and($settings['opening_hours'])->toBeString();
+        ->and($settings['opening_hours'])->toBeString()
+        ->and($settings['opening_hours'])->not->toContain('next working day');
 });
 
 test('open days require valid opening and closing times', function (): void {

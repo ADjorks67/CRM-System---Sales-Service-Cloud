@@ -25,6 +25,7 @@ test('shop owner can anonymize customer pii and retain the row', function () {
         ->post(route('gdpr.anonymize'), [
             'subject_type' => 'customer',
             'subject_id' => $customer->id,
+            'confirmation' => 'ANONYMIZE',
         ])
         ->assertRedirect(route('gdpr.index'));
 
@@ -44,6 +45,7 @@ test('admin cannot anonymize own user account', function () {
         ->post(route('gdpr.anonymize'), [
             'subject_type' => 'user',
             'subject_id' => $admin->id,
+            'confirmation' => 'ANONYMIZE',
         ])
         ->assertRedirect(route('gdpr.index'))
         ->assertSessionHasErrors('subject_id');

@@ -68,6 +68,8 @@ class UserController extends Controller
         $data = $request->validated();
         $plainPassword = $data['password'];
         $data['is_active'] = $request->boolean('is_active', true);
+        $data['can_decide_payments'] = $request->boolean('can_decide_payments');
+        $data['can_reverse_payments'] = $request->boolean('can_reverse_payments');
 
         if ($actor?->company_id !== null) {
             $data['company_id'] = $actor->company_id;
@@ -130,6 +132,8 @@ class UserController extends Controller
         }
 
         $data['is_active'] = $request->boolean('is_active');
+        $data['can_decide_payments'] = $request->boolean('can_decide_payments');
+        $data['can_reverse_payments'] = $request->boolean('can_reverse_payments');
 
         if ($request->user()?->company_id !== null) {
             $this->assertBranchBelongsToShop((int) $request->user()->company_id, $data['branch_id'] ?? null);

@@ -5,6 +5,8 @@ use App\Http\Middleware\EnsureActiveSubscription;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureShopOwner;
+use App\Http\Middleware\EnsureTermsAccepted;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetTenantContext;
 use App\Support\RelataHome;
 use Illuminate\Console\Scheduling\Schedule;
@@ -26,8 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhooks/paystack',
         ]);
         $middleware->web(append: [
+            SecurityHeaders::class,
             SetTenantContext::class,
             EnsurePasswordIsChanged::class,
+            EnsureTermsAccepted::class,
         ]);
         $middleware->alias([
             'platform' => EnsurePlatformAdmin::class,
@@ -43,4 +47,6 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('relata:retention-cleanup')->dailyAt('03:15');
+        $schedule->command('relata:notifications-cleanup')->dailyAt('03:30');
+        $schedule->command('relata:daily-summaries')->everyFifteenMinutes();
     })->create();

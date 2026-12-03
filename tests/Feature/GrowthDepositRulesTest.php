@@ -33,6 +33,8 @@ test('design job deposit rule blocks production until paid', function (): void {
             'paystack_payment_label' => 'Pay with Paystack',
         ],
     ]);
+    $growthPlan = Plan::query()->where('code', 'growth')->firstOrFail();
+    Subscription::factory()->active()->create(['tenant_id' => $shop->id, 'plan_id' => $growthPlan->id]);
     $order = PrintOrder::factory()->create([
         'tenant_id' => $shop->id,
         'job_type' => 'design',

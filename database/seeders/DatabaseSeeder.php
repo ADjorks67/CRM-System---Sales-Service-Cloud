@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
         if (! app()->environment('production')) {
             $this->call([
                 DemoUserSeeder::class,
+                GrowthDemoSeeder::class,
             ]);
         }
     }

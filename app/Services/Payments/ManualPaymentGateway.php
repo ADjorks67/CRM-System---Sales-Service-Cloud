@@ -9,6 +9,8 @@ use App\Models\OrderPayment;
 use App\Models\OrderPaymentHistory;
 use App\Models\PrintOrder;
 use App\Models\User;
+use App\Services\Entitlements\EntitlementService;
+use App\Services\Receipts\OrderReceiptService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,12 @@ use Illuminate\Validation\ValidationException;
  */
 class ManualPaymentGateway implements PaymentGateway
 {
-    public function __construct(private readonly TenantContext $tenants) {}
+    public function __construct(
+        private readonly TenantContext $tenants,
+        private readonly OrderPaymentCalculator $calculator,
+        private readonly OrderReceiptService $receipts,
+        private readonly EntitlementService $entitlements,
+    ) {}
 
     public function recordPayment(PrintOrder $order, array $payload, ?User $recordedBy = null): OrderPayment
     {
@@ -36,6 +43,15 @@ class ManualPaymentGateway implements PaymentGateway
         if ($method === null) {
             throw ValidationException::withMessages([
                 'method' => 'Choose a supported payment method.',
+            ]);
+        }
+
+        $company = $order->tenant;
+        if ($company !== null
+            && ! $this->entitlements->hasGrowth($company)
+            && ! in_array($method, PaymentMethod::allowedForPlan(false), true)) {
+            throw ValidationException::withMessages([
+                'method' => 'This shop plan only accepts cash and Mobile Money payments.',
             ]);
         }
 
@@ -73,34 +89,10 @@ class ManualPaymentGateway implements PaymentGateway
                 'changed_by_user_id' => $recordedBy?->id,
             ]);
 
-            $confirmedTotal = (float) $order->payments()
-                ->whereIn('recording_status', [
-                    PaymentRecordingStatus::Recorded->value,
-                    PaymentRecordingStatus::Confirmed->value,
-                ])
-                ->sum('amount');
-
-            $order->forceFill([
-                'amount_paid' => $confirmedTotal,
-                'payment_status' => $this->derivePaymentStatus($order, $confirmedTotal),
-            ])->save();
+            $this->calculator->recalculate($order->fresh() ?? $order);
+            $this->receipts->sync($order->fresh() ?? $order, $recordedBy);
 
             return $payment;
         });
-    }
-
-    private function derivePaymentStatus(PrintOrder $order, float $paid): string
-    {
-        $quoted = (float) ($order->quoted_amount ?? 0);
-
-        if ($paid <= 0) {
-            return 'unpaid';
-        }
-
-        if ($quoted > 0 && $paid + 0.009 >= $quoted) {
-            return 'paid';
-        }
-
-        return 'partial';
     }
 }

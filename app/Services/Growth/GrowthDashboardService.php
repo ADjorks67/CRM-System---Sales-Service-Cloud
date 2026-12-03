@@ -10,6 +10,7 @@ use App\Models\OrderProof;
 use App\Models\PrintOrder;
 use App\Models\User;
 use App\Services\Billing\GrowthStaffBillingCalculator;
+use App\Support\CsvFormula;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -200,7 +201,7 @@ class GrowthDashboardService
         }
 
         return collect($rows)
-            ->map(fn (array $row) => collect($row)->map(fn ($v) => '"'.str_replace('"', '""', (string) $v).'"')->implode(','))
+            ->map(fn (array $row) => collect($row)->map(fn ($v) => '"'.str_replace('"', '""', CsvFormula::cell($v)).'"')->implode(','))
             ->implode("\n");
     }
 }

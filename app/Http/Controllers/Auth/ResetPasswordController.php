@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -32,6 +33,10 @@ class ResetPasswordController extends Controller
     {
         $this->logoutCurrentSession($request);
 
+        if ($this->isRateLimited($request)) {
+            return back()->withErrors(['email' => ['Too many attempts. Please try again later.']]);
+        }
+
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password): void {
@@ -45,6 +50,8 @@ class ResetPasswordController extends Controller
                     'must_change_password' => false,
                 ])->save();
 
+                RateLimiter::clear('login|'.strtolower($user->email));
+
                 event(new PasswordReset($user));
             }
         );
@@ -52,6 +59,21 @@ class ResetPasswordController extends Controller
         return $status === Password::PASSWORD_RESET
             ? redirect()->route('login')->with('success', __($status))
             : back()->withErrors(['email' => [__($status)]]);
+    }
+
+    private function isRateLimited(Request $request): bool
+    {
+        $tokenKey = 'password-reset-token|'.$request->string('token')->toString();
+        $ipKey = 'password-reset-ip|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($tokenKey, 10) || RateLimiter::tooManyAttempts($ipKey, 10)) {
+            return true;
+        }
+
+        RateLimiter::hit($tokenKey, 3600);
+        RateLimiter::hit($ipKey, 3600);
+
+        return false;
     }
 
     private function logoutCurrentSession(Request $request): void

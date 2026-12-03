@@ -41,7 +41,7 @@
         <p class="rounded border border-border bg-surface p-6 text-sm text-secondary">No orders yet. Share your public order link or enter a walk-in.</p>
     @else
         <div class="overflow-x-auto rounded border border-border bg-surface">
-            <table class="min-w-full text-sm">
+            <table class="crm-table-cards min-w-full text-sm">
                 <thead class="border-b border-border text-left text-muted">
                     <tr>
                         <th class="px-3 py-3">Reference</th>
@@ -55,10 +55,10 @@
                 <tbody>
                     @foreach ($orders as $order)
                         <tr class="border-t border-border hover:bg-page">
-                            <td class="px-3 py-3">
+                            <td class="px-3 py-3" data-label="Reference">
                                 <a class="font-medium text-accent underline" href="{{ route('orders.show', $order) }}">{{ $order->reference }}</a>
                             </td>
-                            <td class="px-3 py-3">
+                            <td class="px-3 py-3" data-label="Customer">
                                 {{ $order->customer?->name }}
                                 @if ($order->customer)
                                     <div class="text-xs text-muted">
@@ -67,13 +67,13 @@
                                 @endif
                                 <div class="text-muted">{{ $order->customer?->phone }}</div>
                             </td>
-                            <td class="px-3 py-3">
+                            <td class="px-3 py-3" data-label="Job">
                                 <div class="font-medium">{{ $order->job_type_name }}</div>
                                 <div class="max-w-[16rem] truncate text-xs text-muted" title="{{ $order->spec_summary }}">{{ $order->spec_summary }}</div>
                             </td>
-                            <td class="px-3 py-3"><x-ui.status-badge :status="$order->status" /></td>
-                            <td class="px-3 py-3"><x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge></td>
-                            <td class="px-3 py-3 text-secondary">{{ $order->next_action }}</td>
+                            <td class="px-3 py-3" data-label="Status"><x-ui.status-badge :status="$order->status" /></td>
+                            <td class="px-3 py-3" data-label="Payment"><x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge></td>
+                            <td class="px-3 py-3 text-secondary" data-label="Next action">{{ $order->next_action }}</td>
                         </tr>
                     @endforeach
                 </tbody>

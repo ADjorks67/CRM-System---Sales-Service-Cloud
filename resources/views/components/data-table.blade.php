@@ -9,7 +9,7 @@
 ])
 
 <div {{ $attributes->merge(['class' => 'crm-card overflow-x-auto']) }}>
-    <table class="min-w-full border-collapse text-sm">
+    <table class="crm-table-cards min-w-full border-collapse text-sm">
         <thead class="bg-surface text-left">
             <tr>
                 @foreach ($columns as $key => $label)

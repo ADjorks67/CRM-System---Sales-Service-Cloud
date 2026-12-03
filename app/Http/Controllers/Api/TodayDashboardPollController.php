@@ -7,12 +7,13 @@ use App\Enums\RoleSlug;
 use App\Http\Controllers\Controller;
 use App\Models\PrintOrder;
 use App\Services\Entitlements\EntitlementService;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TodayDashboardPollController extends Controller
 {
-    public function __invoke(Request $request, EntitlementService $entitlements): JsonResponse
+    public function __invoke(Request $request, EntitlementService $entitlements, ActiveBranch $activeBranch): JsonResponse
     {
         $user = $request->user();
         abort_unless(
@@ -27,21 +28,27 @@ class TodayDashboardPollController extends Controller
         }
 
         $since = $request->date('since') ?? now()->subMinutes(2);
+        $branchId = $activeBranch->idFor($user);
+        $tenantId = (int) $user->company_id;
 
-        $newOrders = PrintOrder::query()
-            ->with('customer:id,name,phone')
-            ->where('created_at', '>=', $since)
-            ->when($user->hasRole(RoleSlug::BranchManager), fn ($q) => $q->where('branch_id', $user->branch_id))
+        $newOrders = $activeBranch->applyToOrders(
+            PrintOrder::query()
+                ->with('customer:id,name,phone')
+                ->where('created_at', '>=', $since),
+            $branchId,
+            $tenantId
+        )
             ->orderByDesc('created_at')
             ->limit(20)
             ->get(['id', 'reference', 'status', 'customer_id', 'created_at', 'job_type']);
 
         return response()->json([
             'generated_at' => now()->toIso8601String(),
-            'new_request_count' => PrintOrder::query()
-                ->where('status', PrintOrderStatus::NewRequest)
-                ->when($user->hasRole(RoleSlug::BranchManager), fn ($q) => $q->where('branch_id', $user->branch_id))
-                ->count(),
+            'new_request_count' => $activeBranch->applyToOrders(
+                PrintOrder::query()->where('status', PrintOrderStatus::NewRequest),
+                $branchId,
+                $tenantId
+            )->count(),
             'new_orders' => $newOrders->map(fn (PrintOrder $order): array => [
                 'id' => $order->id,
                 'reference' => $order->reference,

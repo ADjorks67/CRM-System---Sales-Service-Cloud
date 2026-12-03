@@ -35,8 +35,14 @@ class UpdateUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'confirmed', new PasswordComplexity, new NotRecentPassword($user)],
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
-            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')],
+            'branch_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('branches', 'id')->where('tenant_id', (int) ($this->user()?->company_id ?? 0)),
+            ],
             'is_active' => ['sometimes', 'boolean'],
+            'can_decide_payments' => ['sometimes', 'boolean'],
+            'can_reverse_payments' => ['sometimes', 'boolean'],
             'clear_lock' => ['sometimes', 'boolean'],
         ];
     }

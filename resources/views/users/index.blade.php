@@ -41,7 +41,7 @@
             <tr @class(['border-t border-border', 'bg-page/80' => $index % 2 === 1, 'hover:bg-page'])>
                 @foreach ($columns as $key)
                     @continue(! isset($columnMap[$key]))
-                    <td class="px-3 py-3">
+                    <td class="px-3 py-3" data-label="{{ $columnMap[$key] ?? '' }}">
                         @switch($key)
                             @case('role')
                                 {{ $user->role?->name ?? '—' }}
@@ -60,7 +60,7 @@
                         @endswitch
                     </td>
                 @endforeach
-                <td class="px-3 py-3">
+                <td class="px-3 py-3" data-label="Actions">
                     <a href="{{ route('users.edit', $user) }}" class="text-sm">Edit</a>
                 </td>
             </tr>

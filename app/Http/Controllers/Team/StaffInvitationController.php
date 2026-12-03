@@ -14,6 +14,7 @@ use App\Services\Billing\AddOnCheckoutService;
 use App\Services\Billing\GrowthStaffBillingCalculator;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\Team\StaffInvitationService;
+use App\Support\Tenancy\ActiveBranch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class StaffInvitationController extends Controller
         private readonly EntitlementService $entitlements,
         private readonly GrowthStaffBillingCalculator $staffBilling,
         private readonly AddOnCheckoutService $addOnCheckouts,
+        private readonly ActiveBranch $activeBranch,
     ) {}
 
     public function index(Request $request): View
@@ -39,13 +41,17 @@ class StaffInvitationController extends Controller
         $managerBranchId = $user->hasRole(RoleSlug::BranchManager) ? $user->branch_id : null;
         abort_if($user->hasRole(RoleSlug::BranchManager) && $managerBranchId === null, 403);
 
+        // Owners viewing a single branch see that branch's staff only;
+        // Branch Managers are always pinned to their own branch.
+        $staffBranchId = $managerBranchId ?? ($user->isShopOwner() ? $this->activeBranch->idFor($user) : null);
+
         $membersQuery = User::query()
             ->with('role')
             ->where('company_id', $company->id)
             ->orderBy('name');
 
-        if ($managerBranchId !== null) {
-            $membersQuery->where('branch_id', $managerBranchId);
+        if ($staffBranchId !== null) {
+            $membersQuery->where('branch_id', $staffBranchId);
         }
 
         $members = $membersQuery->get();
@@ -57,8 +63,8 @@ class StaffInvitationController extends Controller
             ->whereNull('revoked_at')
             ->orderByDesc('created_at');
 
-        if ($managerBranchId !== null) {
-            $pendingQuery->where('branch_id', $managerBranchId);
+        if ($staffBranchId !== null) {
+            $pendingQuery->where('branch_id', $staffBranchId);
         }
 
         $pending = $pendingQuery->get();
@@ -70,8 +76,8 @@ class StaffInvitationController extends Controller
             ->whereNull('deactivated_at')
             ->orderByDesc('id');
 
-        if ($managerBranchId !== null) {
-            $inactiveAssignmentsQuery->where('branch_id', $managerBranchId);
+        if ($staffBranchId !== null) {
+            $inactiveAssignmentsQuery->where('branch_id', $staffBranchId);
         }
 
         $inactiveAssignments = $inactiveAssignmentsQuery->get();

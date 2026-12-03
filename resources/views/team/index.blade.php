@@ -51,7 +51,7 @@
             <p class="text-sm text-secondary">No open invitations.</p>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+                <table class="crm-table-cards w-full text-left text-sm">
                     <thead>
                         <tr class="border-b border-border text-muted">
                             <th class="py-2 pr-3">Name</th>
@@ -64,11 +64,11 @@
                     <tbody>
                         @foreach ($pending as $invite)
                             <tr class="border-b border-border">
-                                <td class="py-2 pr-3">{{ $invite->name }}</td>
-                                <td class="py-2 pr-3">{{ $invite->email }}</td>
-                                <td class="py-2 pr-3">{{ $invite->role?->name }}</td>
-                                <td class="py-2 pr-3">{{ $invite->expires_at?->timezone('Africa/Accra')->format('j M Y') }}</td>
-                                <td class="py-2">
+                                <td class="py-2 pr-3" data-label="Name">{{ $invite->name }}</td>
+                                <td class="py-2 pr-3" data-label="Email">{{ $invite->email }}</td>
+                                <td class="py-2 pr-3" data-label="Role">{{ $invite->role?->name }}</td>
+                                <td class="py-2 pr-3" data-label="Expires">{{ $invite->expires_at?->timezone('Africa/Accra')->format('j M Y') }}</td>
+                                <td class="py-2" data-label="Actions">
                                     <div class="flex flex-wrap gap-2">
                                         <form method="post" action="{{ route('team.invitations.resend', $invite) }}">
                                             @csrf
@@ -102,7 +102,7 @@
                 = <strong>GH₵{{ number_format($billingSummary['subscription_monthly_ghs'], 2) }}</strong>
             </p>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+                <table class="crm-table-cards w-full text-left text-sm">
                     <thead>
                         <tr class="border-b border-border text-muted">
                             <th class="py-2 pr-3">Branch</th>
@@ -116,12 +116,12 @@
                     <tbody>
                         @foreach ($billingSummary['rows'] as $row)
                             <tr class="border-b border-border">
-                                <td class="py-2 pr-3">{{ $row['branch_name'] }}</td>
-                                <td class="py-2 pr-3">{{ $row['role_slug'] }}</td>
-                                <td class="py-2 pr-3">{{ $row['included'] }}</td>
-                                <td class="py-2 pr-3">{{ $row['active'] }}</td>
-                                <td class="py-2 pr-3">{{ $row['chargeable'] }}</td>
-                                <td class="py-2">GH₵{{ number_format($row['monthly_ghs'], 2) }}</td>
+                                <td class="py-2 pr-3" data-label="Branch">{{ $row['branch_name'] }}</td>
+                                <td class="py-2 pr-3" data-label="Role">{{ $row['role_slug'] }}</td>
+                                <td class="py-2 pr-3" data-label="Included">{{ $row['included'] }}</td>
+                                <td class="py-2 pr-3" data-label="Active">{{ $row['active'] }}</td>
+                                <td class="py-2 pr-3" data-label="Chargeable">{{ $row['chargeable'] }}</td>
+                                <td class="py-2" data-label="Monthly">GH₵{{ number_format($row['monthly_ghs'], 2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -166,9 +166,26 @@
                         <p class="font-medium">{{ $member->name }}</p>
                         <p class="text-muted">{{ $member->email }} · {{ $member->role?->name }}</p>
                     </div>
-                    <span class="text-xs uppercase tracking-wide {{ $member->is_active ? 'text-accent' : 'text-error' }}">
-                        {{ $member->is_active ? 'Active' : 'Inactive' }}
-                    </span>
+                    <div class="flex flex-wrap items-center gap-3">
+                        @if (in_array($member->role?->slug, ['shop_assistant', 'cashier'], true) && auth()->user()->can('managePaymentPermissions', $member))
+                            <form method="post" action="{{ route('users.payment-permissions', $member) }}" class="flex flex-wrap items-center gap-3">
+                                @csrf
+                                @method('PUT')
+                                <label class="flex items-center gap-1.5 text-xs text-secondary">
+                                    <input type="checkbox" name="can_decide_payments" value="1" class="size-4 rounded border-border" @checked($member->can_decide_payments)>
+                                    Decide claims
+                                </label>
+                                <label class="flex items-center gap-1.5 text-xs text-secondary">
+                                    <input type="checkbox" name="can_reverse_payments" value="1" class="size-4 rounded border-border" @checked($member->can_reverse_payments)>
+                                    Reverse payments
+                                </label>
+                                <button type="submit" class="btn btn-secondary min-h-11">Save</button>
+                            </form>
+                        @endif
+                        <span class="text-xs uppercase tracking-wide {{ $member->is_active ? 'text-accent' : 'text-error' }}">
+                            {{ $member->is_active ? 'Active' : 'Inactive' }}
+                        </span>
+                    </div>
                 </li>
             @endforeach
         </ul>

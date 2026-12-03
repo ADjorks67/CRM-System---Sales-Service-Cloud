@@ -19,6 +19,22 @@
             <p class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success" role="status">{{ session('success') }}</p>
         @endif
 
+        @if ($orderFilter)
+            <section class="rounded-xl border border-border bg-surface p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-semibold">Payments for order {{ $orderFilter->reference ?: '#'.$orderFilter->id }}</h2>
+                        <p class="mt-1 text-sm text-secondary">
+                            {{ $orderFilter->customer?->name ?: 'Customer' }}
+                            · <a class="text-accent hover:underline" href="{{ route('orders.show', $orderFilter) }}">Open order details</a>
+                        </p>
+                    </div>
+                    <a class="btn btn-secondary" href="{{ route('payments.index') }}">All payments</a>
+                </div>
+            </section>
+
+            @include('orders.partials.tab-payments', ['order' => $orderFilter, 'depositRequired' => $orderDepositRequired])
+        @else
         @php
             $tabs = [
                 'pending' => 'Pending',
@@ -65,6 +81,9 @@
                     <div>
                         <p class="text-xs text-muted">Method · date</p>
                         <p class="text-sm">{{ $payment->method?->label() }} · {{ $payment->paid_at?->timezone('Africa/Accra')->format('j M, g:ia') }}</p>
+                        @if ($payment->reference)
+                            <p class="mt-0.5 truncate text-xs text-muted">Ref {{ $payment->reference }}</p>
+                        @endif
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <x-ui.status-badge :status="$payment->recording_status" kind="payment">{{ $payment->recording_status?->label() }}</x-ui.status-badge>
@@ -78,6 +97,7 @@
 
         @if ($payments->hasPages())
             <div>{{ $payments->links() }}</div>
+        @endif
         @endif
     </div>
 @endsection

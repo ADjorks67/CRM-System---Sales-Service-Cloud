@@ -6,7 +6,6 @@ use App\Enums\PrintOrderStatus;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
-use App\Models\OrderFile;
 use App\Models\OrderStatusHistory;
 use App\Models\PrintOrder;
 use App\Models\User;
@@ -16,7 +15,10 @@ use Illuminate\Support\Str;
 
 class ManualOrderService
 {
-    public function __construct(private readonly OrderWorkflowService $workflow) {}
+    public function __construct(
+        private readonly OrderWorkflowService $workflow,
+        private readonly OrderFileCloner $fileCloner,
+    ) {}
 
     /**
      * @param  array{name: string, phone: string, what_they_want: string, branch_id?: int|null}  $data
@@ -110,6 +112,7 @@ class ManualOrderService
                 'next_action' => $this->workflow->defaultNextAction(PrintOrderStatus::NewRequest),
                 'consent_at' => now(),
                 'consent_text' => 'Reordered from '.$previous->reference,
+                'voice_note_summary' => $previous->voice_note_summary,
             ]);
 
             OrderStatusHistory::query()->create([
@@ -121,20 +124,7 @@ class ManualOrderService
                 'note' => 'Reordered from '.$previous->reference,
             ]);
 
-            $previous->files()->get()->each(function (OrderFile $file) use ($order): void {
-                $order->files()->create([
-                    'tenant_id' => $order->tenant_id,
-                    'disk' => $file->disk,
-                    'path' => $file->path,
-                    'original_name' => $file->original_name,
-                    'mime_type' => $file->mime_type,
-                    'size_bytes' => $file->size_bytes,
-                    'kind' => $file->kind,
-                    'source' => $file->source,
-                    'visibility' => $file->visibility,
-                    'customer_label' => $file->customer_label,
-                ]);
-            });
+            $this->fileCloner->cloneInto($previous, $order);
 
             return $order;
         });
@@ -143,7 +133,10 @@ class ManualOrderService
     private function resolveBranch(Company $shop, mixed $branchId): Branch
     {
         if ($branchId) {
-            $branch = Branch::query()->whereKey($branchId)->first();
+            $branch = Branch::query()
+                ->where('tenant_id', $shop->id)
+                ->whereKey($branchId)
+                ->first();
             if ($branch) {
                 return $branch;
             }

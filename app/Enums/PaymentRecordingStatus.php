@@ -8,6 +8,7 @@ enum PaymentRecordingStatus: string
     case AwaitingConfirmation = 'awaiting_confirmation';
     case Confirmed = 'confirmed';
     case Rejected = 'rejected';
+    case Reversed = 'reversed';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum PaymentRecordingStatus: string
             self::AwaitingConfirmation => 'Awaiting confirmation',
             self::Confirmed => 'Confirmed',
             self::Rejected => 'Rejected',
+            self::Reversed => 'Reversed',
         };
     }
 }

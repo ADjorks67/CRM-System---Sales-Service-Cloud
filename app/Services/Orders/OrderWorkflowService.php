@@ -43,10 +43,12 @@ class OrderWorkflowService
             ],
             PrintOrderStatus::AwaitingApproval => [
                 PrintOrderStatus::Confirmed,
+                PrintOrderStatus::Production,
                 PrintOrderStatus::UnderReview,
                 PrintOrderStatus::Cancelled,
             ],
             PrintOrderStatus::Confirmed => [
+                PrintOrderStatus::AwaitingApproval,
                 PrintOrderStatus::Production,
                 PrintOrderStatus::ReadyForCollection,
                 PrintOrderStatus::OnHold,
@@ -77,7 +79,8 @@ class OrderWorkflowService
         PrintOrderStatus $to,
         User $actor,
         ?string $note = null,
-        bool $collectionConfirmed = false
+        bool $collectionConfirmed = false,
+        ?string $overrideReason = null
     ): PrintOrder {
         $from = $order->status instanceof PrintOrderStatus
             ? $order->status
@@ -95,12 +98,28 @@ class OrderWorkflowService
             ]);
         }
 
-        if ($to === PrintOrderStatus::Confirmed && in_array($from, [PrintOrderStatus::NewRequest, PrintOrderStatus::UnderReview], true)) {
+        if ($to === PrintOrderStatus::Confirmed && in_array($from, [PrintOrderStatus::NewRequest, PrintOrderStatus::UnderReview, PrintOrderStatus::NeedsInformation], true)) {
             throw ValidationException::withMessages([
                 'status' => 'Accept this order through the price and pickup confirmation panel.',
             ]);
         }
 
+        $skippedSteps = $this->isSkippedStep($order, $from, $to);
+        if ($skippedSteps) {
+            $canSkip = $actor->isShopOwner() || $actor->hasRole(RoleSlug::SystemAdministrator);
+            if (! $canSkip) {
+                throw ValidationException::withMessages([
+                    'status' => 'Only an owner or admin can skip workflow steps.',
+                ]);
+            }
+            if (blank($overrideReason)) {
+                throw ValidationException::withMessages([
+                    'override_reason' => 'Give a reason for skipping workflow steps.',
+                ]);
+            }
+        }
+
+        $proofOverride = false;
         if ($to === PrintOrderStatus::Production) {
             $shop = Company::query()->find($order->tenant_id);
             if ($shop) {
@@ -111,6 +130,16 @@ class OrderWorkflowService
                 }
                 $this->deposits->assertCanEnterProduction($order, $shop);
             }
+
+            if ($order->requiresDesignProof() && ! $this->hasApprovedProof($order)) {
+                $canOverride = $actor->isShopOwner() || $actor->hasRole(RoleSlug::SystemAdministrator);
+                if (! $canOverride || blank($overrideReason)) {
+                    throw ValidationException::withMessages([
+                        'status' => 'This job needs an approved customer proof before production.',
+                    ]);
+                }
+                $proofOverride = true;
+            }
         }
 
         $order->forceFill([
@@ -118,18 +147,85 @@ class OrderWorkflowService
             'next_action' => $this->defaultNextAction($to),
         ])->save();
 
+        $historyNote = $to === PrintOrderStatus::Completed
+            ? trim(($note ? $note.' · ' : '').'Customer collection confirmed')
+            : $note;
+        if ($skippedSteps && filled($overrideReason)) {
+            $historyNote = trim(($historyNote ? $historyNote.' · ' : '').'Skipped steps. Reason: '.$overrideReason);
+        }
+        if ($proofOverride) {
+            $historyNote = trim(($historyNote ? $historyNote.' · ' : '').'Started production without an approved proof. Reason: '.$overrideReason);
+        }
+
         OrderStatusHistory::query()->create([
             'tenant_id' => $order->tenant_id,
             'print_order_id' => $order->id,
             'from_status' => $from,
             'to_status' => $to,
             'changed_by_user_id' => $actor->id,
-            'note' => $to === PrintOrderStatus::Completed
-                ? trim(($note ? $note.' · ' : '').'Customer collection confirmed')
-                : $note,
+            'note' => $historyNote,
         ]);
 
         return $order->refresh();
+    }
+
+    /**
+     * Position on the forward pipeline used to detect skipped stages.
+     */
+    private function stageRank(PrintOrderStatus $status): int
+    {
+        return match ($status) {
+            PrintOrderStatus::Confirmed => 1,
+            PrintOrderStatus::AwaitingApproval => 2,
+            PrintOrderStatus::Production => 3,
+            PrintOrderStatus::ReadyForCollection => 4,
+            PrintOrderStatus::Completed => 5,
+            PrintOrderStatus::OnHold, PrintOrderStatus::Cancelled => -1,
+            default => 0,
+        };
+    }
+
+    /**
+     * The stage staff are expected to move to next for this order.
+     */
+    private function expectedNext(PrintOrder $order, PrintOrderStatus $from): ?PrintOrderStatus
+    {
+        return match ($from) {
+            PrintOrderStatus::NewRequest, PrintOrderStatus::UnderReview => PrintOrderStatus::Confirmed,
+            PrintOrderStatus::NeedsInformation => PrintOrderStatus::UnderReview,
+            PrintOrderStatus::Confirmed => $order->requiresDesignProof() && ! $this->hasApprovedProof($order)
+                ? PrintOrderStatus::AwaitingApproval
+                : PrintOrderStatus::Production,
+            PrintOrderStatus::AwaitingApproval => PrintOrderStatus::Production,
+            PrintOrderStatus::Production => PrintOrderStatus::ReadyForCollection,
+            PrintOrderStatus::ReadyForCollection => PrintOrderStatus::Completed,
+            PrintOrderStatus::OnHold => PrintOrderStatus::UnderReview,
+            default => null,
+        };
+    }
+
+    /**
+     * A forward move that jumps over at least one pipeline stage without
+     * being the expected next step (e.g. Accepted straight to Ready for
+     * collection, or into production while a design proof is still owed).
+     */
+    private function isSkippedStep(PrintOrder $order, PrintOrderStatus $from, PrintOrderStatus $to): bool
+    {
+        $fromRank = $this->stageRank($from);
+        $toRank = $this->stageRank($to);
+
+        if ($toRank <= $fromRank || $toRank - $fromRank < 2) {
+            return false;
+        }
+
+        return $to !== $this->expectedNext($order, $from);
+    }
+
+    private function hasApprovedProof(PrintOrder $order): bool
+    {
+        $latest = $order->latestProof();
+
+        return $latest !== null && $latest->status === 'approved';
     }
 
     public function accept(
@@ -156,7 +252,7 @@ class OrderWorkflowService
             $previousAmount = $order->quoted_amount === null ? null : round((float) $order->quoted_amount, 2);
             $nextAmount = round($amount, 2);
             $amountChanged = $previousAmount !== $nextAmount;
-            $hasPayments = $order->payments()->exists();
+            $hasPayments = $order->hasPaymentLock();
             $isOwnerOrAdministrator = $actor->isShopOwner() || $actor->hasRole(RoleSlug::SystemAdministrator);
 
             if ($hasPayments && $amountChanged && ! $isOwnerOrAdministrator) {
@@ -267,7 +363,7 @@ class OrderWorkflowService
             $previousAmount = $order->quoted_amount === null ? null : round((float) $order->quoted_amount, 2);
             $nextAmount = round($amount, 2);
             $amountChanged = $previousAmount !== $nextAmount;
-            $hasPayments = $order->payments()->exists();
+            $hasPayments = $order->hasPaymentLock();
             $isOwnerOrAdministrator = $actor->isShopOwner() || $actor->hasRole(RoleSlug::SystemAdministrator);
 
             if ($hasPayments && $amountChanged && ! $isOwnerOrAdministrator) {
@@ -376,7 +472,7 @@ class OrderWorkflowService
     /**
      * Primary next-step CTA for the staff order page (RL-ORD-012).
      *
-     * @return array{title: string, description: string, primary_status: ?string, primary_label: string}
+     * @return array{title: string, description: string, primary_status: ?string, primary_label: string, primary_anchor: ?string, primary_href: ?string, balance_due: ?string}
      */
     public function nextStepPanel(PrintOrder $order): array
     {
@@ -384,95 +480,146 @@ class OrderWorkflowService
             ? $order->status
             : PrintOrderStatus::from((string) $order->status);
 
-        $paidEnough = in_array($order->payment_status, ['paid', 'partial'], true)
-            || ((float) $order->amount_paid > 0);
-
-        if ($status === PrintOrderStatus::NewRequest) {
-            return [
-                'title' => 'Review and confirm',
-                'description' => 'Check the specification, confirm the pickup time and price, then move the order forward.',
-                'primary_status' => PrintOrderStatus::Confirmed->value,
-                'primary_label' => 'Accept order',
+        $panel = function (string $title, string $description, ?PrintOrderStatus $primary, string $label, array $extra = []): array {
+            return $extra + [
+                'title' => $title,
+                'description' => $description,
+                'primary_status' => $primary?->value,
+                'primary_label' => $label,
+                'primary_anchor' => null,
+                'primary_href' => null,
+                'balance_due' => null,
             ];
-        }
+        };
 
-        if ($status === PrintOrderStatus::UnderReview) {
-            return [
-                'title' => 'Confirm details and accept',
-                'description' => 'Confirm the price and pickup time, then accept this order.',
-                'primary_status' => PrintOrderStatus::Confirmed->value,
-                'primary_label' => 'Accept order',
-            ];
+        if (in_array($status, [PrintOrderStatus::NewRequest, PrintOrderStatus::UnderReview], true)) {
+            return $panel(
+                'Review and accept order',
+                'Check the specification, then confirm the price and pickup in the panel above to accept. Or ask the customer for more information.',
+                null,
+                'Accept order',
+                ['primary_anchor' => '#accept-order-heading'],
+            );
         }
 
         if ($status === PrintOrderStatus::NeedsInformation) {
-            return [
-                'title' => 'Waiting for customer',
-                'description' => 'Resume the review when the customer has provided the requested details.',
-                'primary_status' => PrintOrderStatus::UnderReview->value,
-                'primary_label' => 'Resume review',
-            ];
+            return $panel(
+                'Waiting for customer',
+                'Mark the information as received to resume the review.',
+                PrintOrderStatus::UnderReview,
+                'Mark information received',
+            );
+        }
+
+        if ($status === PrintOrderStatus::Confirmed) {
+            if ($order->quoted_amount === null) {
+                return $panel(
+                    'Confirm price',
+                    'A confirmed price is required before this order can move forward.',
+                    null,
+                    'Confirm price',
+                );
+            }
+
+            $proofApproved = $order->latestProof()?->status === 'approved';
+            if ($order->requiresDesignProof() && ! $proofApproved) {
+                return $panel(
+                    'Design and proof needed',
+                    'This job needs a design proof approved by the customer before production.',
+                    PrintOrderStatus::AwaitingApproval,
+                    'Start design and proof',
+                );
+            }
+
+            $shop = Company::query()->find($order->tenant_id);
+            $depositDue = $shop ? $this->deposits->depositRequiredAmount($order, $shop) : 0.0;
+            if ($depositDue > 0 && (float) $order->amount_paid + 0.009 < $depositDue) {
+                return $panel(
+                    'Deposit needed',
+                    'Collect the deposit before starting production.',
+                    null,
+                    'Record payment',
+                    ['primary_href' => route('payments.record.order', $order)],
+                );
+            }
+
+            return $panel(
+                'Start production',
+                'Price and payment look ready. Move this job into production.',
+                PrintOrderStatus::Production,
+                'Start production',
+            );
         }
 
         if ($status === PrintOrderStatus::AwaitingApproval) {
-            return [
-                'title' => 'Waiting for proof approval',
-                'description' => 'Move the approved proof into the accepted stage before production.',
-                'primary_status' => PrintOrderStatus::Confirmed->value,
-                'primary_label' => 'Accept approved proof',
-            ];
+            $latestProof = $order->latestProof();
+            $proofState = $latestProof?->status;
+
+            if ($proofState === 'approved') {
+                return $panel(
+                    'Proof approved',
+                    'The customer approved the latest proof. Start production when ready.',
+                    PrintOrderStatus::Production,
+                    'Start production',
+                );
+            }
+
+            if ($proofState === 'pending') {
+                return $panel(
+                    'Waiting for proof approval',
+                    'Proof v'.$latestProof->version.' was sent to the customer. They can approve it or request changes from the tracking link.',
+                    null,
+                    'View proof',
+                    ['primary_anchor' => '#review'],
+                );
+            }
+
+            return $panel(
+                'Send proof to customer',
+                'Upload the design proof and send it to the customer for approval before production.',
+                null,
+                'Send proof',
+                ['primary_anchor' => '#review'],
+            );
         }
 
         if ($status === PrintOrderStatus::OnHold) {
-            return [
-                'title' => 'Resolve the hold',
-                'description' => 'Resume the order review after the hold reason is resolved.',
-                'primary_status' => PrintOrderStatus::UnderReview->value,
-                'primary_label' => 'Resume order',
-            ];
-        }
-
-        if ($status === PrintOrderStatus::Confirmed && $paidEnough) {
-            return [
-                'title' => 'Start production',
-                'description' => 'Price and payment look ready. Move this job into production.',
-                'primary_status' => PrintOrderStatus::Production->value,
-                'primary_label' => 'Start production',
-            ];
-        }
-
-        if ($status === PrintOrderStatus::Confirmed && $order->quoted_amount === null) {
-            return [
-                'title' => 'Confirm price',
-                'description' => 'A confirmed price is required before this order can start production.',
-                'primary_status' => null,
-                'primary_label' => 'Confirm price',
-            ];
+            return $panel(
+                'Resolve the hold',
+                'Resume the order review after the hold reason is resolved.',
+                PrintOrderStatus::UnderReview,
+                'Resume order',
+            );
         }
 
         if ($status === PrintOrderStatus::Production) {
-            return [
-                'title' => 'Finish the job',
-                'description' => 'When printing is done, mark the order ready for collection.',
-                'primary_status' => PrintOrderStatus::ReadyForCollection->value,
-                'primary_label' => 'Mark ready for collection',
-            ];
+            return $panel(
+                'Finish the job',
+                'When printing is done, mark the order ready for collection.',
+                PrintOrderStatus::ReadyForCollection,
+                'Mark ready for collection',
+            );
         }
 
         if ($status === PrintOrderStatus::ReadyForCollection) {
-            return [
-                'title' => 'Hand over to customer',
-                'description' => 'When the customer collects, mark the order completed.',
-                'primary_status' => PrintOrderStatus::Completed->value,
-                'primary_label' => 'Mark completed',
-            ];
+            $balance = (float) $order->balanceDue();
+
+            return $panel(
+                'Hand over to customer',
+                $balance > 0
+                    ? 'Balance due GH₵ '.number_format($balance, 2).'. Record the payment, then mark the order completed once the customer collects.'
+                    : 'When the customer collects, mark the order completed.',
+                PrintOrderStatus::Completed,
+                'Complete order',
+                ['balance_due' => $balance > 0 ? number_format($balance, 2) : null],
+            );
         }
 
-        return [
-            'title' => $this->defaultNextAction($status),
-            'description' => 'Use the controls below to update status, pickup time, or price.',
-            'primary_status' => null,
-            'primary_label' => 'Update below',
-        ];
+        return $panel(
+            $this->defaultNextAction($status),
+            'Use the controls below to update status, pickup time, or price.',
+            null,
+            'Update below',
+        );
     }
 }

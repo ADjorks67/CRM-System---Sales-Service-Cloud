@@ -20,12 +20,14 @@
         'confirmed_deadline_at',
         ($order->confirmed_deadline_at ?? $order->requested_deadline_at)?->format('Y-m-d\\TH:i')
     );
-    $tabs = ['specifications' => 'Specifications', 'activity' => 'Activity'];
+    $tabs = ['specifications' => 'Specifications'];
+    $showProofs = ($needsProofs ?? false) && ! auth()->user()?->hasRole(RoleSlug::Cashier);
+    if (auth()->user()?->can('reviewCustomerView', $order) || $showProofs) {
+        $tabs['review'] = 'Review & send';
+    }
+    $tabs['activity'] = 'Activity';
     if (($showFiles ?? true)) {
         $tabs['files'] = 'Files ('.$order->files->count().')';
-    }
-    if (($needsProofs ?? false) && ! auth()->user()?->hasRole(RoleSlug::Cashier)) {
-        $tabs['proofs'] = 'Proofs';
     }
     $stages = [
         PrintOrderStatus::NewRequest->value => 'New',
@@ -92,24 +94,66 @@
             </section>
         @endif
 
-        @if (! $isClosed && ! $isAccepting && ! auth()->user()?->hasRole(RoleSlug::Designer) && ! auth()->user()?->hasRole(RoleSlug::Cashier))
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        @if (! $isClosed && ! auth()->user()?->hasRole(RoleSlug::Designer) && ! auth()->user()?->hasRole(RoleSlug::Cashier))
+            <div class="mt-4 border-t border-border pt-4">
                 <div><h2 class="font-semibold">{{ $nextStep['title'] }}</h2><p class="mt-1 text-sm text-secondary">{{ $nextStep['description'] }}</p></div>
-                @if (! empty($nextStep['primary_status']) && collect($allowedTransitions)->contains(fn ($transition) => $transition->value === $nextStep['primary_status']))
-                    <form method="post" action="{{ route('orders.status', $order) }}" class="flex flex-wrap items-center gap-3">
-                        @csrf
-                        <input type="hidden" name="status" value="{{ $nextStep['primary_status'] }}">
-                        @if ($nextStep['primary_status'] === PrintOrderStatus::Completed->value)
-                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="collection_confirmed" value="1" required> Customer collected this order</label>
-                        @endif
-                        <button class="btn btn-primary" type="submit">{{ $nextStep['primary_label'] }}</button>
-                    </form>
-                @elseif ($status === PrintOrderStatus::Confirmed && $order->quoted_amount === null && $canEditPrice)
-                    <form method="post" action="{{ route('orders.confirm-price', $order) }}" class="flex flex-wrap items-end gap-2">
-                        @csrf
-                        <div><label class="form-label" for="confirmed_quote">Price (GH₵)</label><input id="confirmed_quote" class="crm-input" type="number" name="quoted_amount" min="0" step="0.01" required></div>
-                        <button class="btn btn-primary" type="submit">Confirm price</button>
-                    </form>
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    @if (! empty($nextStep['primary_status']) && collect($allowedTransitions)->contains(fn ($transition) => $transition->value === $nextStep['primary_status']))
+                        <form method="post" action="{{ route('orders.status', $order) }}" class="flex flex-wrap items-center gap-3">
+                            @csrf
+                            <input type="hidden" name="status" value="{{ $nextStep['primary_status'] }}">
+                            @if ($nextStep['primary_status'] === PrintOrderStatus::Completed->value)
+                                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="collection_confirmed" value="1" required> Customer collected this order</label>
+                            @endif
+                            <button class="btn btn-primary" type="submit">{{ $nextStep['primary_label'] }}</button>
+                        </form>
+                    @elseif (! empty($nextStep['primary_href']))
+                        <a class="btn btn-primary" href="{{ $nextStep['primary_href'] }}">{{ $nextStep['primary_label'] }}</a>
+                    @elseif (! empty($nextStep['primary_anchor']) && $nextStep['primary_anchor'] === '#review')
+                        <button class="btn btn-primary" type="button" data-open-tab="review">{{ $nextStep['primary_label'] }}</button>
+                    @elseif (! empty($nextStep['primary_anchor']))
+                        <a class="btn btn-primary" href="{{ $nextStep['primary_anchor'] }}">{{ $nextStep['primary_label'] }}</a>
+                    @elseif ($status === PrintOrderStatus::Confirmed && $order->quoted_amount === null && $canEditPrice)
+                        <form method="post" action="{{ route('orders.confirm-price', $order) }}" class="flex flex-wrap items-end gap-2">
+                            @csrf
+                            <div><label class="form-label" for="confirmed_quote">Price (GH₵)</label><input id="confirmed_quote" class="crm-input" type="number" name="quoted_amount" min="0" step="0.01" required></div>
+                            <button class="btn btn-primary" type="submit">Confirm price</button>
+                        </form>
+                    @endif
+                    @if ($isAccepting && collect($allowedTransitions)->contains(fn ($transition) => $transition === PrintOrderStatus::NeedsInformation))
+                        <form method="post" action="{{ route('orders.status', $order) }}">
+                            @csrf
+                            <input type="hidden" name="status" value="{{ PrintOrderStatus::NeedsInformation->value }}">
+                            <input type="hidden" name="note" value="Asked customer for more information">
+                            <button class="btn btn-secondary" type="submit">Ask customer for information</button>
+                        </form>
+                    @endif
+                </div>
+                @if ($menuTransitions->isNotEmpty())
+                    <details class="mt-3">
+                        <summary class="cursor-pointer text-sm font-medium text-secondary">Change status</summary>
+                        <form method="post" action="{{ route('orders.status', $order) }}" class="mt-3 flex flex-wrap items-end gap-3">
+                            @csrf
+                            <div>
+                                <label class="form-label" for="change_status">Move to</label>
+                                <select id="change_status" name="status" class="crm-input" required>
+                                    @foreach ($menuTransitions as $transition)
+                                        <option value="{{ $transition->value }}">{{ $transition->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="min-w-[14rem] flex-1">
+                                <label class="form-label" for="status_note">Note</label>
+                                <input id="status_note" name="note" class="crm-input" maxlength="2000">
+                            </div>
+                            <div class="min-w-[14rem] flex-1">
+                                <label class="form-label" for="override_reason">Override reason</label>
+                                <input id="override_reason" name="override_reason" class="crm-input" maxlength="2000" placeholder="Required to skip steps or start production without an approved proof">
+                            </div>
+                            <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="collection_confirmed" value="1"> Customer collected</label>
+                            <button class="btn btn-secondary" type="submit">Update status</button>
+                        </form>
+                    </details>
                 @endif
             </div>
         @endif
@@ -161,11 +205,46 @@
                         <div class="flex justify-between gap-3"><dt class="text-secondary">Total</dt><dd>{{ $order->quoted_amount !== null ? 'GH₵ '.number_format((float) $order->quoted_amount, 2) : 'Not set' }}</dd></div>
                         <div class="flex justify-between gap-3"><dt class="text-secondary">Paid</dt><dd>GH₵ {{ $order->amountPaidFormatted() }}</dd></div>
                         <div class="flex justify-between gap-3"><dt class="text-secondary">Balance</dt><dd><x-ui.status-badge :status="$order->balanceDue()" kind="balance">GH₵ {{ $order->balanceDue() }}</x-ui.status-badge></dd></div>
-                        <div class="flex justify-between gap-3"><dt class="text-secondary">Status</dt><dd><x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst((string) $order->payment_status) }}</x-ui.status-badge></dd></div>
                     </dl>
-                    <a class="btn btn-secondary mt-3 w-full" href="{{ route('payments.record.order', $order) }}">Record payment</a>
+                    <div class="mt-3">
+                        @if ($order->isFullyPaid())
+                            <x-ui.status-badge :status="'paid'" kind="payment">Paid in full</x-ui.status-badge>
+                        @else
+                            <x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst((string) $order->payment_status) }}</x-ui.status-badge>
+                            <a class="btn btn-secondary mt-3 w-full" href="{{ route('payments.record.order', $order) }}">Record payment</a>
+                        @endif
+                    </div>
+                    <a class="mt-3 inline-block text-sm text-accent hover:underline" href="{{ route('payments.index', ['order' => $order->id]) }}">View payments</a>
+                    @if (($latestReceipt ?? null))
+                        <div class="mt-3 border-t border-border pt-3">
+                            @if ($latestReceipt->isVoided())
+                                <p class="text-xs text-muted">Receipt {{ $latestReceipt->receipt_number }} · voided</p>
+                                <a class="mt-1 inline-block text-sm text-accent hover:underline" href="{{ route('payments.index', ['order' => $order->id]) }}">View payments</a>
+                            @else
+                                <p class="text-xs text-muted">Receipt {{ $latestReceipt->receipt_number }}</p>
+                                <div class="mt-2 flex flex-wrap gap-2">
+                                    <a class="btn btn-secondary" href="{{ route('orders.receipts.show', $order) }}">View</a>
+                                    <a class="btn btn-secondary" href="{{ route('orders.receipts.show', $order) }}" target="_blank" rel="noopener">Print</a>
+                                    <a class="btn btn-secondary" href="{{ route('orders.receipts.pdf', $order) }}">Download PDF</a>
+                                </div>
+                                @if ($whatsappUrl)
+                                    <a class="btn btn-secondary mt-2 w-full" href="{{ $receiptWhatsAppUrl ?? $whatsappUrl }}" target="_blank" rel="noopener">Receipt ready — send on WhatsApp</a>
+                                @endif
+                            @endif
+                        </div>
+                    @endif
                 </section>
             @endcan
+
+            @if (($hasGrowth ?? false) && auth()->user()?->isShopOwner())
+                <section class="rounded-xl border border-border bg-card p-4" aria-label="Quotation and invoice">
+                    <h2 class="font-semibold">Quotation &amp; invoice</h2>
+                    <div class="mt-3 flex flex-col gap-2">
+                        <a class="btn btn-secondary w-full" href="{{ route('quotations.create', ['print_order_id' => $order->id]) }}">New quotation</a>
+                        <a class="btn btn-secondary w-full" href="{{ route('invoices.create', ['print_order_id' => $order->id]) }}">Create invoice</a>
+                    </div>
+                </section>
+            @endif
 
             @if ($showFiles ?? true)
                 <section class="rounded-xl border border-border bg-card p-4">
@@ -209,8 +288,17 @@
         });
     });
     document.querySelectorAll('[data-open-tab]').forEach((button) => button.addEventListener('click', () => activate(button.dataset.openTab)));
+    document.querySelectorAll('[data-copy-text]').forEach((button) => button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(button.dataset.copyText);
+            const original = button.textContent;
+            button.textContent = 'Copied';
+            setTimeout(() => { button.textContent = original; }, 1500);
+        } catch (e) { /* clipboard unavailable */ }
+    }));
     const initial = (location.hash || '#specifications').slice(1);
     activate(tabs.some((tab) => tab.dataset.tab === initial) ? initial : tabs[0]?.dataset.tab, false);
 })();
 </script>
+@include('partials.live-refresh', ['url' => route('orders.version', $order)])
 @endpush

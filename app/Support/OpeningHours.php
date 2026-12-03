@@ -68,14 +68,13 @@ final class OpeningHours
      * Validate and normalize posted weekly hours.
      *
      * @param  array<string, mixed>  $input
-     * @return array{schedule: array<string, array{open: bool, opens_at: ?string, closes_at: ?string}>, notes: ?string, summary: string}
+     * @return array{schedule: array<string, array{open: bool, opens_at: ?string, closes_at: ?string}>, summary: string}
      */
     public static function fromRequest(array $input): array
     {
         $posted = is_array($input['opening_hours_schedule'] ?? null)
             ? $input['opening_hours_schedule']
             : [];
-        $notes = trim((string) ($input['opening_hours_notes'] ?? ''));
         $schedule = [];
         $errors = [];
 
@@ -124,8 +123,7 @@ final class OpeningHours
 
         return [
             'schedule' => $schedule,
-            'notes' => $notes !== '' ? $notes : null,
-            'summary' => self::summary($schedule, $notes !== '' ? $notes : null),
+            'summary' => self::summary($schedule),
         ];
     }
 
@@ -263,7 +261,7 @@ final class OpeningHours
     /**
      * @param  array<string, array{open: bool, opens_at: ?string, closes_at: ?string}>  $schedule
      */
-    private static function summary(array $schedule, ?string $notes): string
+    private static function summary(array $schedule): string
     {
         $parts = [];
         foreach (self::days() as $day) {
@@ -277,11 +275,6 @@ final class OpeningHours
             $parts[] = "{$label} {$row['opens_at']}-{$row['closes_at']}";
         }
 
-        $summary = implode('; ', $parts);
-        if ($notes) {
-            $summary .= ' — '.$notes;
-        }
-
-        return $summary;
+        return implode('; ', $parts);
     }
 }

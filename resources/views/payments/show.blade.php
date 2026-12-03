@@ -35,6 +35,10 @@
                 <p class="font-medium">{{ $order->reference ?: '#'.$order->id }} · <x-ui.status-badge :status="$order->status" /></p>
                 <p class="text-sm text-secondary">{{ $order->branch?->name ?: 'Main shop' }} · {{ $order->job_type ?: 'Print job' }}</p>
                 <a class="mt-2 inline-block text-sm text-accent hover:underline" href="{{ route('orders.show', $order) }}">Open order details</a>
+                @php $orderReceipt = app(\App\Services\Receipts\OrderReceiptService::class)->latestFor($order); @endphp
+                @if ($orderReceipt)
+                    <a class="mt-1 inline-block text-sm text-accent hover:underline" href="{{ route('orders.receipts.show', $order) }}">Receipt {{ $orderReceipt->receipt_number }}{{ $orderReceipt->isVoided() ? ' (void)' : '' }}</a>
+                @endif
             </div>
             <div>
                 <h2 class="mb-3 font-semibold">Payment information</h2>
@@ -48,6 +52,55 @@
                 <p class="text-sm text-secondary">Order payment status: <x-ui.status-badge :status="$order->payment_status" kind="payment">{{ ucfirst($order->payment_status) }}</x-ui.status-badge></p>
             </div>
         </section>
+
+        @php
+            $reversalEntry = $payment->entry_type === 'payment'
+                ? $payment->reversal->sortByDesc('id')->first()
+                : null;
+            $reversible = $payment->entry_type === 'payment'
+                && $payment->gateway === 'manual'
+                && in_array($payment->recording_status?->value, ['recorded', 'confirmed'], true)
+                && $reversalEntry === null
+                && auth()->user()->can('reversePayments', $order);
+        @endphp
+
+        @if ($payment->entry_type === 'reversal')
+            <section class="rounded-xl border border-error/30 bg-error/5 p-4">
+                <h2 class="font-semibold">Reversal entry</h2>
+                <p class="mt-1 text-sm text-secondary">
+                    This entry reverses payment #{{ $payment->reverses_payment_id }} for GH₵ {{ number_format((float) $payment->amount, 2) }}.
+                    @if ($payment->notes) Reason: {{ $payment->notes }} @endif
+                </p>
+            </section>
+        @endif
+
+        @if ($payment->recording_status?->value === 'reversed')
+            <section class="rounded-xl border border-error/30 bg-error/5 p-4">
+                <h2 class="font-semibold">This payment was reversed</h2>
+                @php $reversalHistory = $payment->histories->where('to_status', 'reversed')->sortByDesc('id')->first(); @endphp
+                <p class="mt-1 text-sm text-secondary">
+                    {{ $reversalHistory?->created_at?->timezone('Africa/Accra')->format('j M Y, g:ia') }}
+                    @if ($reversalHistory?->changedBy) · by {{ $reversalHistory->changedBy->name }} @endif
+                    @if ($reversalHistory?->rejection_reason) · {{ $reversalHistory->rejection_reason }} @endif
+                </p>
+            </section>
+        @endif
+
+        @if ($reversible)
+            <section class="rounded-xl border border-border bg-surface p-5">
+                <h2 class="mb-3 font-semibold">Reverse this payment</h2>
+                <p class="mb-3 text-sm text-secondary">The original record is kept for audit and the order balance is recalculated. A reason is required.</p>
+                <form method="post" action="{{ route('payments.reverse', $payment) }}" class="flex flex-wrap items-end gap-3">
+                    @csrf
+                    <div class="min-w-64 flex-1">
+                        <label class="form-label" for="reverse_reason">Reason for reversal</label>
+                        <input id="reverse_reason" name="reason" required minlength="10" maxlength="500" value="{{ old('reason') }}" class="crm-input" placeholder="e.g. Customer returned the cash, wrong amount">
+                        @error('reason')<p class="form-error">{{ $message }}</p>@enderror
+                    </div>
+                    <button type="submit" class="btn btn-danger">Reverse payment</button>
+                </form>
+            </section>
+        @endif
 
         @if ($payment->recording_status?->value === 'awaiting_confirmation')
             <section class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/5 p-4">

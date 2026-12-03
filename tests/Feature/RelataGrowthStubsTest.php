@@ -2,6 +2,7 @@
 
 use App\Enums\RoleSlug;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Plan;
 use App\Models\Quotation;
 use App\Models\Subscription;
@@ -45,8 +46,10 @@ test('growth staff can create a quotation draft', function (): void {
         'plan_id' => $growth->id,
     ]);
 
+    $customer = Customer::factory()->create(['tenant_id' => $company->id]);
+
     $this->actingAs($user)
-        ->post(route('quotations.store'), ['total' => 250])
+        ->post(route('quotations.store'), ['customer_id' => $customer->id, 'total' => 250])
         ->assertRedirect();
 
     expect(Quotation::withoutGlobalScopes()->where('tenant_id', $company->id)->count())->toBe(1);

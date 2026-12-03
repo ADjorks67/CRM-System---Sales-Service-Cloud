@@ -66,6 +66,29 @@ test('account locks after five failed attempts', function () {
     $this->assertGuest();
 });
 
+test('lockout message points to forgot password', function () {
+    User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
+        'email' => 'locked@example.com',
+        'password' => 'Password1!',
+    ]);
+
+    for ($i = 0; $i < 5; $i++) {
+        $this->post(route('login.store'), [
+            'email' => 'locked@example.com',
+            'password' => 'WrongPass1',
+        ]);
+    }
+
+    $this->from(route('login'))->post(route('login.store'), [
+        'email' => 'locked@example.com',
+        'password' => 'Password1!',
+    ])->assertSessionHasErrors([
+        'email' => 'Too many attempts. Try again in 30 minutes, or use Forgot password to reset it.',
+    ]);
+
+    $this->assertGuest();
+});
+
 test('remember me checkbox is accepted', function () {
     User::factory()->withRole(RoleSlug::SystemAdministrator->value)->create([
         'email' => 'rep@example.com',

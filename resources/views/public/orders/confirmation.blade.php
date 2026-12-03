@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Order {{ $order->reference }} — {{ $shop->name }}</title>
     @vite(['resources/css/app.css'])
 </head>
@@ -24,5 +24,6 @@
 
         <a class="btn btn-primary mt-8 inline-flex min-h-11" href="{{ $trackingUrl }}">View order status</a>
     </main>
+    @include('partials.legal-footer')
 </body>
 </html>

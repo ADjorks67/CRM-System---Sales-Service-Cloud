@@ -197,7 +197,7 @@
                     <button class="btn btn-secondary" type="submit">Save assignment</button>
                 </form>
             @endcan
-            @can('confirmPrice', $order)
+            @can('overrideDeposit', $order)
                 <form method="post" action="{{ route('orders.deposit-override', $order) }}" class="space-y-2">
                     @csrf
                     <label class="form-label" for="deposit_override_percent">Deposit override %</label>

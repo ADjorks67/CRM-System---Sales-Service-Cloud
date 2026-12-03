@@ -9,7 +9,7 @@
         'payment' => match ($value) {
             'awaiting_confirmation', 'pending', 'partial' => 'warning',
             'confirmed', 'paid', 'completed' => 'success',
-            'rejected', 'overdue', 'cancelled' => 'danger',
+            'rejected', 'reversed', 'overdue', 'cancelled' => 'danger',
             default => 'neutral',
         },
         'balance' => (float) $value > 0 ? 'danger' : 'neutral',

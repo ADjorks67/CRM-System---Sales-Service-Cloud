@@ -73,6 +73,12 @@
             </a>
         </header>
 
+        @if (($insights['unassigned_orders'] ?? 0) > 0 || ($insights['unassigned_payments'] ?? 0) > 0)
+            <p class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-secondary">
+                Unassigned: {{ $insights['unassigned_orders'] }} {{ $insights['unassigned_orders'] === 1 ? 'order' : 'orders' }} and {{ $insights['unassigned_payments'] }} {{ $insights['unassigned_payments'] === 1 ? 'payment' : 'payments' }} have a missing or invalid branch and are excluded from these totals.
+            </p>
+        @endif
+
         <section class="insights-filter-panel rounded-2xl border border-border bg-card p-4 sm:p-5" aria-label="Filter insights">
             <form method="get" class="flex flex-wrap items-end gap-3">
                 <div class="min-w-0 flex-1 basis-full sm:basis-48">

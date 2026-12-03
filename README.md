@@ -54,6 +54,18 @@ php artisan migrate
 
 Do not commit `.env` or put production credentials in source control.
 
+### Production environment
+
+For `APP_ENV=production`, serve the app over HTTPS and set in `.env`:
+
+```dotenv
+APP_DEBUG=false
+SESSION_SECURE_COOKIE=true
+SESSION_ENCRYPT=true
+```
+
+`SESSION_SECURE_COOKIE=true` keeps session cookies off plain-HTTP requests and `SESSION_ENCRYPT=true` encrypts session payloads at rest. On startup the app logs a warning if `APP_DEBUG` is on or secure cookies are off in production.
+
 ### Run the application
 
 Run the app, queue listener, and Vite development server together:
