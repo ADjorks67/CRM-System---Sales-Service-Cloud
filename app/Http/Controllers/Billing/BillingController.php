@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Billing\StartCheckoutRequest;
+use App\Models\OrderFile;
 use App\Models\SubscriptionCheckout;
 use App\Services\Billing\PaystackClient;
 use App\Services\Billing\SubscriptionActivationService;
@@ -30,11 +31,19 @@ class BillingController extends Controller
         abort_unless($company !== null, 403);
 
         $subscription = $this->entitlements->subscriptionFor($company);
+        $subscription?->loadMissing('plan');
         $plans = $this->catalog->purchasablePlans();
         $latestCheckout = SubscriptionCheckout::query()
             ->where('tenant_id', $company->id)
             ->latest('id')
             ->first();
+
+        $storagePlan = $subscription?->plan
+            ?? $plans->firstWhere('code', 'starter')
+            ?? $plans->first();
+        $storageLimitBytes = $storagePlan !== null
+            ? (int) $storagePlan->storage_limit_gb * 1024 * 1024 * 1024
+            : 0;
 
         return view('billing.index', [
             'company' => $company,
@@ -43,7 +52,31 @@ class BillingController extends Controller
             'latestCheckout' => $latestCheckout,
             'paystackConfigured' => $this->paystack->isConfigured(),
             'growthAvailable' => $this->catalog->growthAvailable(),
+            'growthEnabled' => (bool) config('relata.growth_enabled', false),
+            'growthInterestRecorded' => $company->growth_interest_at !== null,
+            'storageUsage' => $storagePlan === null ? null : [
+                'plan_id' => (int) $storagePlan->id,
+                'used_bytes' => (int) OrderFile::withoutGlobalScopes()
+                    ->where('tenant_id', $company->id)
+                    ->sum('size_bytes'),
+                'limit_bytes' => $storageLimitBytes,
+                'limit_gb' => (int) $storagePlan->storage_limit_gb,
+            ],
         ]);
+    }
+
+    public function growthInterest(Request $request): RedirectResponse
+    {
+        $company = $request->user()->company;
+        abort_unless($company !== null, 403);
+
+        if ($company->growth_interest_at === null) {
+            $company->forceFill(['growth_interest_at' => now()])->save();
+        }
+
+        return redirect()
+            ->route('billing.index')
+            ->with('success', "Thanks — we'll let you know when Growth is ready.");
     }
 
     public function checkout(StartCheckoutRequest $request): RedirectResponse

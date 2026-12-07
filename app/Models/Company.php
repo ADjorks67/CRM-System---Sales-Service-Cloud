@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
     'settings',
     'accepted_terms_version',
     'accepted_terms_at',
+    'growth_interest_at',
 ])]
 class Company extends Model
 {
@@ -33,6 +34,7 @@ class Company extends Model
             'orders_paused' => 'boolean',
             'settings' => 'array',
             'accepted_terms_at' => 'datetime',
+            'growth_interest_at' => 'datetime',
         ];
     }
 

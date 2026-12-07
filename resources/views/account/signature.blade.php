@@ -100,17 +100,19 @@
         const undoBtn = document.getElementById('sig-undo');
         const clearBtn = document.getElementById('sig-clear');
         const W = canvas.width, H = canvas.height;
+        const PAPER = '#ffffff';
+        const INK = '#1d2430';
         let strokes = [];
         let drawing = false;
         let current = null;
 
         function setup() {
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = PAPER;
             ctx.fillRect(0, 0, W, H);
             ctx.lineWidth = 3;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-            ctx.strokeStyle = '#1d2430';
+            ctx.strokeStyle = INK;
         }
         setup();
 
@@ -155,7 +157,7 @@
             setup();
             for (const stroke of strokes) {
                 if (stroke.length < 2) {
-                    ctx.fillStyle = '#1d2430';
+                    ctx.fillStyle = INK;
                     ctx.beginPath();
                     ctx.arc(stroke[0].x, stroke[0].y, 1.6, 0, Math.PI * 2);
                     ctx.fill();

@@ -21,7 +21,7 @@ return [
             'billing_interval' => 'monthly',
             'branch_limit' => 1,
             'storage_limit_gb' => 5,
-            'monthly_order_limit' => 300,
+            // Orders are unlimited on every plan; the column is unused.
             // Non-owner seats only; owner is not counted against staff_limit.
             'staff_limit' => (int) env('RELATA_STARTER_STAFF_LIMIT', env('RELATA_ASSISTANT_LIMIT', 2)),
             'checkout_enabled' => true,
@@ -43,7 +43,6 @@ return [
             'billing_interval' => 'monthly',
             'branch_limit' => (int) env('RELATA_GROWTH_BRANCH_LIMIT', 10),
             'storage_limit_gb' => 25,
-            'monthly_order_limit' => 2000,
             'staff_limit' => (int) env('RELATA_GROWTH_STAFF_LIMIT', 25),
             'checkout_enabled' => true,
             'features' => [
@@ -91,6 +90,18 @@ return [
         'email' => env('RELATA_SUPPORT_EMAIL'),
         'whatsapp' => env('RELATA_WHATSAPP'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Growth plan availability
+    |--------------------------------------------------------------------------
+    |
+    | When false, the Growth plan is presented as "coming soon" and cannot be
+    | checked out. Set GROWTH_ENABLED=true once Growth checkout is live.
+    |
+    */
+
+    'growth_enabled' => (bool) env('GROWTH_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------

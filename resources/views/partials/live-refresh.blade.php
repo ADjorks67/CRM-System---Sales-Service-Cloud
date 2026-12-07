@@ -33,13 +33,13 @@
         const bar = document.createElement('div');
         bar.id = 'relata-live-bar';
         bar.setAttribute('role', 'status');
-        bar.style.cssText = 'position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:.75rem;padding:.55rem .9rem;border-radius:.6rem;border:1px solid var(--border,#d0d0d0);background:var(--surface,#fff);color:var(--text,#1a1a1a);box-shadow:0 4px 16px rgba(0,0,0,.15);font-size:.85rem';
+        bar.style.cssText = 'position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:.75rem;padding:.55rem .9rem;border-radius:.6rem;border:1px solid var(--border);background:var(--surface);color:var(--text);box-shadow:0 4px 16px rgba(0,0,0,.15);font-size:.85rem';
         const label = document.createElement('span');
         label.textContent = 'Updated.';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = 'Tap to refresh';
-        btn.style.cssText = 'border:1px solid var(--border,#d0d0d0);background:transparent;color:inherit;border-radius:.4rem;padding:.2rem .6rem;font:inherit;cursor:pointer';
+        btn.style.cssText = 'border:1px solid var(--border);background:transparent;color:inherit;border-radius:.4rem;padding:.2rem .6rem;font:inherit;cursor:pointer';
         btn.addEventListener('click', () => window.location.reload());
         bar.append(label, btn);
         document.body.appendChild(bar);

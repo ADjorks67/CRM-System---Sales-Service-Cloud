@@ -18,6 +18,34 @@ test('colour values stay in tokens.css', function () {
         base_path('resources/js'),
     ];
 
+    // Fixed-light print/PDF document views are intentionally independent of the
+    // app theme, so their hex values are allowed. Listed explicitly (no globs).
+    $documentViews = [
+        'resources/views/billing/document.blade.php',
+        'resources/views/billing/print.blade.php',
+        'resources/views/insights/weekly.blade.php',
+        'resources/views/public/invoices/show.blade.php',
+        'resources/views/public/orders/receipt.blade.php',
+        'resources/views/public/quotations/show.blade.php',
+        'resources/views/receipts/document.blade.php',
+        'resources/views/shop/qr-poster.blade.php',
+    ];
+
+    // Shop brand swatches are user-set brand colours shown on the settings page,
+    // not theme colours.
+    $brandSwatchHexes = [
+        '#16181A', '#1B4332', '#2D6A4F', '#40916C', '#1D4ED8',
+        '#1E40AF', '#6D28D9', '#7C3AED', '#9D174D', '#BE185D',
+        '#7F1D1D', '#B45309',
+    ];
+
+    // The signature canvas keeps a fixed white ground and dark ink so the exported
+    // PNG prints consistently on receipts regardless of the app theme.
+    $allowedHexByView = [
+        'resources/views/shop/settings.blade.php' => $brandSwatchHexes,
+        'resources/views/account/signature.blade.php' => ['#1d2430'],
+    ];
+
     $hits = [];
 
     foreach ($roots as $root) {
@@ -29,21 +57,22 @@ test('colour values stay in tokens.css', function () {
             }
 
             $path = $file->getPathname();
+            $relative = str_replace('\\', '/', substr($path, strlen(base_path()) + 1));
 
             if (str_contains($path, 'tokens.css')
                 || str_contains($path, DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'mail'.DIRECTORY_SEPARATOR)
                 || str_ends_with($path, 'welcome.blade.php')
                 || str_ends_with($path, 'welcome.css')
-                || str_ends_with($path, DIRECTORY_SEPARATOR.'weekly.blade.php')
-                || str_ends_with($path, DIRECTORY_SEPARATOR.'qr-poster.blade.php')) {
+                || in_array($relative, $documentViews, true)) {
                 continue;
             }
 
+            $allowedHex = array_map('strtolower', $allowedHexByView[$relative] ?? []);
             $contents = file_get_contents($path);
 
             if (preg_match_all('/#[0-9a-fA-F]{3,8}/', $contents, $matches, PREG_OFFSET_CAPTURE)) {
                 foreach ($matches[0] as [$token]) {
-                    if (! preg_match('/[0-9]/', $token)) {
+                    if (! preg_match('/[0-9]/', $token) || in_array(strtolower($token), $allowedHex, true)) {
                         continue;
                     }
 

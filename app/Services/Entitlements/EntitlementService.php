@@ -9,7 +9,6 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\OrderFile;
 use App\Models\Plan;
-use App\Models\PrintOrder;
 use App\Models\StaffInvitation;
 use App\Models\Subscription;
 use App\Models\User;
@@ -71,7 +70,7 @@ class EntitlementService
                 'tier' => PlanTier::Starter->value,
                 'branch_limit' => 1,
                 'storage_limit_gb' => 5,
-                'monthly_order_limit' => 300,
+                'monthly_order_limit' => 0,
                 'staff_limit' => (int) config('relata.plans.starter.staff_limit', 1),
                 'price_ghs' => (float) config('relata.plans.starter.price_ghs', 60),
                 'currency' => 'GHS',
@@ -314,17 +313,6 @@ class EntitlementService
         if ($used + $incomingBytes > $limitBytes) {
             throw ValidationException::withMessages([
                 'files' => 'Shop storage limit reached.',
-            ]);
-        }
-
-        $monthCount = PrintOrder::withoutGlobalScopes()
-            ->where('tenant_id', $company->id)
-            ->where('created_at', '>=', now()->startOfMonth())
-            ->count();
-
-        if ($monthCount >= $subscription->plan->monthly_order_limit) {
-            throw ValidationException::withMessages([
-                'order' => 'Monthly order limit reached for this plan.',
             ]);
         }
     }

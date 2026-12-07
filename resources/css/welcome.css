@@ -643,6 +643,37 @@ code {
     padding-top: 0.25rem;
 }
 
+.contact-card .contact-email {
+    color: var(--welcome-green);
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.contact-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.25rem;
+}
+
+.contact-card-actions .btn {
+    margin-top: 0;
+}
+
+.contact-mailto {
+    color: var(--welcome-green);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+@media (hover: hover) {
+    .contact-mailto:hover {
+        text-decoration: underline;
+    }
+}
+
 .site-footer {
     border-top: 1px solid var(--welcome-border);
     padding: 2.5rem 0 1.5rem;

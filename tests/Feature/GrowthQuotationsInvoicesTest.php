@@ -24,7 +24,7 @@ beforeEach(function (): void {
     app(PlanCatalog::class)->syncFromConfig();
 });
 
-function growthShop(): Company
+function growthQuotationShop(): Company
 {
     $shop = Company::factory()->create(['setup_completed' => true]);
     $plan = Plan::query()->where('code', 'growth')->firstOrFail();
@@ -49,7 +49,7 @@ test('starter is redirected away from quotations', function (): void {
 });
 
 test('growth shop can create quotation invoice and accept updates order price', function (): void {
-    $shop = growthShop();
+    $shop = growthQuotationShop();
     $owner = growthOwner($shop);
     $customer = Customer::factory()->create(['tenant_id' => $shop->id]);
     $order = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'quoted_amount' => null]);
@@ -109,7 +109,7 @@ test('growth shop can create quotation invoice and accept updates order price', 
 });
 
 test('quotation store totals line items minus discount and preview renders a pdf', function (): void {
-    $shop = growthShop();
+    $shop = growthQuotationShop();
     $owner = growthOwner($shop);
     $customer = Customer::factory()->create(['tenant_id' => $shop->id]);
 
@@ -143,7 +143,7 @@ test('quotation store totals line items minus discount and preview renders a pdf
 });
 
 test('invoice document nets confirmed order payments into the balance due', function (): void {
-    $shop = growthShop();
+    $shop = growthQuotationShop();
     $owner = growthOwner($shop);
     $customer = Customer::factory()->create(['tenant_id' => $shop->id]);
     $order = PrintOrder::factory()->create(['tenant_id' => $shop->id, 'quoted_amount' => 300]);
@@ -182,7 +182,7 @@ test('invoice document nets confirmed order payments into the balance due', func
 });
 
 test('public quotation link shows the document and accepts or declines once', function (): void {
-    $shop = growthShop();
+    $shop = growthQuotationShop();
     $owner = growthOwner($shop);
     $customer = Customer::factory()->create(['tenant_id' => $shop->id]);
 
@@ -226,7 +226,7 @@ test('public quotation link shows the document and accepts or declines once', fu
 });
 
 test('public invoice link renders the document pdf and page', function (): void {
-    $shop = growthShop();
+    $shop = growthQuotationShop();
     $owner = growthOwner($shop);
     $customer = Customer::factory()->create(['tenant_id' => $shop->id]);
 
@@ -252,7 +252,7 @@ test('public invoice link renders the document pdf and page', function (): void 
 });
 
 test('quotation and invoice pdf endpoints render', function (): void {
-    $shop = growthShop();
+    $shop = growthQuotationShop();
     $owner = growthOwner($shop);
     $customer = Customer::factory()->create(['tenant_id' => $shop->id]);
 

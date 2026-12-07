@@ -140,6 +140,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('/callback', [BillingController::class, 'callback'])->name('callback');
         Route::get('/pending', [BillingController::class, 'pending'])->name('pending');
         Route::get('/success', [BillingController::class, 'success'])->name('success');
+        Route::post('/growth-interest', [BillingController::class, 'growthInterest'])
+            ->middleware('throttle:10,1')
+            ->name('growth-interest');
     });
 
     Route::middleware(['subscription.active'])->group(function (): void {

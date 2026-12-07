@@ -21,7 +21,7 @@ beforeEach(function (): void {
     app(PlanCatalog::class)->syncFromConfig();
 });
 
-function growthShop(): array
+function growthRolesShop(): array
 {
     $shop = Company::factory()->create(['setup_completed' => true]);
     $owner = User::factory()->withRole(RoleSlug::ShopOwner->value)->create(['company_id' => $shop->id]);
@@ -54,7 +54,7 @@ test('starter cannot assign branch manager', function (): void {
 });
 
 test('growth owner can assign designer with home branch', function (): void {
-    ['shop' => $shop, 'owner' => $owner] = growthShop();
+    ['shop' => $shop, 'owner' => $owner] = growthRolesShop();
     $branch = Branch::factory()->create(['tenant_id' => $shop->id, 'status' => 'live']);
     $role = Role::query()->where('slug', RoleSlug::Designer->value)->firstOrFail();
 
@@ -78,7 +78,7 @@ test('growth owner can assign designer with home branch', function (): void {
 });
 
 test('branch manager cannot see other branch orders', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $branchA = Branch::factory()->create(['tenant_id' => $shop->id, 'name' => 'A']);
     $branchB = Branch::factory()->create(['tenant_id' => $shop->id, 'name' => 'B']);
     $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([
@@ -104,7 +104,7 @@ test('branch manager cannot see other branch orders', function (): void {
 });
 
 test('growth staff limit is higher than starter assistant limit', function (): void {
-    ['shop' => $shop, 'owner' => $owner] = growthShop();
+    ['shop' => $shop, 'owner' => $owner] = growthRolesShop();
     $role = Role::query()->where('slug', RoleSlug::ShopAssistant->value)->firstOrFail();
 
     for ($i = 1; $i <= 3; $i++) {
@@ -124,7 +124,7 @@ test('growth staff limit is higher than starter assistant limit', function (): v
 });
 
 test('designer cannot open team or insights', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $designer = User::factory()->withRole(RoleSlug::Designer->value)->create(['company_id' => $shop->id]);
 
     $this->actingAs($designer)->get(route('team.index'))->assertForbidden();
@@ -133,7 +133,7 @@ test('designer cannot open team or insights', function (): void {
 });
 
 test('cashier can open weekly payments and not team', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $branch = Branch::factory()->create(['tenant_id' => $shop->id, 'is_primary' => true, 'status' => 'live']);
     $cashier = User::factory()->withRole(RoleSlug::Cashier->value)->create([
         'company_id' => $shop->id,
@@ -146,7 +146,7 @@ test('cashier can open weekly payments and not team', function (): void {
 });
 
 test('branch manager cannot switch branches or move branch orders', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $branchA = Branch::factory()->create(['tenant_id' => $shop->id, 'name' => 'A']);
     $branchB = Branch::factory()->create(['tenant_id' => $shop->id, 'name' => 'B']);
     $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([
@@ -165,7 +165,7 @@ test('branch manager cannot switch branches or move branch orders', function ():
 });
 
 test('growth staff cannot open unassigned orders or the owner home dashboard', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $branch = Branch::factory()->create(['tenant_id' => $shop->id]);
     $designer = User::factory()->withRole(RoleSlug::Designer->value)->create([
         'company_id' => $shop->id,
@@ -183,7 +183,7 @@ test('growth staff cannot open unassigned orders or the owner home dashboard', f
 });
 
 test('cashier without a branch cannot view shop orders or production files', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $cashier = User::factory()->withRole(RoleSlug::Cashier->value)->create(['company_id' => $shop->id]);
     $order = PrintOrder::factory()->create(['tenant_id' => $shop->id]);
 
@@ -193,7 +193,7 @@ test('cashier without a branch cannot view shop orders or production files', fun
 });
 
 test('branch manager cannot view another branch customer profile', function (): void {
-    ['shop' => $shop] = growthShop();
+    ['shop' => $shop] = growthRolesShop();
     $branchA = Branch::factory()->create(['tenant_id' => $shop->id]);
     $branchB = Branch::factory()->create(['tenant_id' => $shop->id]);
     $manager = User::factory()->withRole(RoleSlug::BranchManager->value)->create([

@@ -26,7 +26,8 @@ class PlanCatalog
                     'tier' => (string) ($definition['tier'] ?? $code),
                     'branch_limit' => (int) ($definition['branch_limit'] ?? 1),
                     'storage_limit_gb' => (int) ($definition['storage_limit_gb'] ?? 5),
-                    'monthly_order_limit' => (int) ($definition['monthly_order_limit'] ?? 300),
+                    // 0 = unlimited; the column is kept for plan history but no longer enforced.
+                    'monthly_order_limit' => (int) ($definition['monthly_order_limit'] ?? 0),
                     'staff_limit' => (int) ($definition['staff_limit'] ?? (($code === 'growth') ? 25 : 2)),
                     'price_ghs' => $priceValue,
                     'currency' => (string) ($definition['currency'] ?? 'GHS'),
@@ -70,6 +71,8 @@ class PlanCatalog
     {
         $growth = $this->findByCode(PlanTier::Growth->value);
 
-        return $growth !== null && $this->isCheckoutAvailable($growth);
+        return (bool) config('relata.growth_enabled', false)
+            && $growth !== null
+            && $this->isCheckoutAvailable($growth);
     }
 }

@@ -52,6 +52,45 @@
         });
     });
 
+    document.querySelectorAll('[data-copy-email]').forEach((button) => {
+        const label = button.textContent;
+
+        const restoreLabel = (text, delay) => {
+            window.setTimeout(() => {
+                button.textContent = label;
+            }, delay);
+            button.textContent = text;
+        };
+
+        button.addEventListener('click', async () => {
+            try {
+                if (! navigator.clipboard?.writeText) {
+                    throw new Error('Clipboard API unavailable');
+                }
+                await navigator.clipboard.writeText(button.dataset.copyValue ?? '');
+                restoreLabel('Copied', 2000);
+                return;
+            } catch {
+                // Fall through to the text-selection fallback.
+            }
+
+            const target = button.dataset.copyTarget
+                ? document.querySelector(button.dataset.copyTarget)
+                : null;
+
+            if (! target) {
+                return;
+            }
+
+            const range = document.createRange();
+            range.selectNodeContents(target);
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            restoreLabel('Press Ctrl+C to copy', 3000);
+        });
+    });
+
     const nodes = document.querySelectorAll('[data-reveal]');
     if (nodes.length === 0 || ! ('IntersectionObserver' in window) || reduceMotion) {
         return;

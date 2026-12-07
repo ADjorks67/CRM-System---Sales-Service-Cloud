@@ -5,6 +5,7 @@
     $contactEmail = $relataContact['email'] ?? null;
     $contactWhatsapp = preg_replace('/\D+/', '', (string) ($relataContact['whatsapp'] ?? ''));
     $contactConfigured = filled($contactEmail) || filled($contactWhatsapp);
+    $growthEnabled = (bool) config('relata.growth_enabled', false);
     $features = [
         [
             'title' => 'Customer Order Requests',
@@ -247,37 +248,46 @@
                 <div class="pricing-grid">
                     <article class="price-card price-card-featured">
                         <p class="price-label">Starter</p>
-                        <p class="price-amount">GH₵ 60<span>/month</span></p>
-                        <p class="price-note">Provisional price · intended for small printing shops</p>
+                        <p class="price-amount">GH₵ {{ number_format((float) config('relata.plans.starter.price_ghs', 60), 2) }}<span> / month</span></p>
+                        <p class="price-note">For small printing shops getting organised</p>
                         <ul class="price-list">
-                            <li>1 branch and up to 2 assistants</li>
-                            <li>Extra branches GH₵30 per month, up to 2</li>
-                            <li>Customer order form and QR-ready order link</li>
-                            <li>Customer and order management</li>
-                            <li>Daily planner and deadline tracking</li>
-                            <li>Artwork and approval workflow</li>
-                            <li>Manual cash and MoMo payment records</li>
-                            <li>Owner Insights and basic reporting</li>
-                            <li>Prepared click-to-WhatsApp links (no paid messaging send)</li>
+                            <li>1 branch</li>
+                            <li>Online order link and QR code</li>
+                            <li>Customer files and voice notes</li>
+                            <li>Order tracking page for your customers</li>
+                            <li>Cash and Mobile Money payments</li>
+                            <li>Receipts</li>
+                            <li>WhatsApp sharing</li>
+                            <li>Daily dashboard and basic insights</li>
+                            <li>Owner + 1 assistant</li>
+                            <li>Unlimited orders</li>
+                            <li>5 GB file storage</li>
                         </ul>
                         <a class="btn btn-primary" href="{{ $registerUrl }}">Get Started</a>
                     </article>
-                    <article class="price-card">
-                        <p class="price-label">Growth</p>
-                        <p class="price-amount">GH₵ 300<span>/month</span></p>
-                        <p class="price-note">For shops with more staff, branches and formal paperwork</p>
-                        <ul class="price-list">
-                            <li>Everything in Starter</li>
-                            <li>Up to 5 branches and up to 25 staff</li>
-                            <li>Branch manager, designer, production and cashier roles</li>
-                            <li>Job assignment and role dashboards</li>
-                            <li>Formal quotations and invoices (printable PDF)</li>
-                            <li>Shop-owned payment instructions (MoMo, bank, your Paystack link)</li>
-                            <li>Per-job-type deposit rules you control</li>
-                            <li>Controlled email notifications and CSV exports</li>
-                        </ul>
-                        <a class="btn btn-secondary" href="{{ $registerUrl }}">Get Started</a>
-                    </article>
+                    @if ($growthEnabled)
+                        <article class="price-card">
+                            <p class="price-label">Growth</p>
+                            <p class="price-amount">GH₵ {{ number_format((float) config('relata.plans.growth.price_ghs', 300), 2) }}<span> / month</span></p>
+                            <p class="price-note">For expanding shops with more staff and branches</p>
+                            <ul class="price-list">
+                                <li>Everything in Starter</li>
+                                <li>Up to 10 branches</li>
+                                <li>Up to 25 staff with role-based access</li>
+                                <li>Formal quotations and invoices</li>
+                                <li>Advanced reports and job assignment</li>
+                                <li>25 GB file storage</li>
+                            </ul>
+                            <a class="btn btn-secondary" href="{{ $registerUrl }}">Get Started</a>
+                        </article>
+                    @else
+                        <article class="price-card">
+                            <p class="price-label">Growth</p>
+                            <p class="price-amount">Coming soon</p>
+                            <p class="price-note">For expanding shops: more branches and staff, quotations, invoices and advanced reports.</p>
+                            <a class="btn btn-secondary" href="#contact">Contact us</a>
+                        </article>
+                    @endif
                 </div>
             </div>
         </section>
@@ -309,24 +319,17 @@
                             <div class="contact-card">
                                 <h3>Email</h3>
                                 <p>Prefer email? Send us a message and we'll get back to you.</p>
-                                <a class="btn btn-secondary" href="#" data-relata-email
-                                   data-email-user="{{ \Illuminate\Support\Str::before($contactEmail, '@') }}"
-                                   data-email-domain="{{ \Illuminate\Support\Str::after($contactEmail, '@') }}">Email us</a>
-                                <noscript><p class="helper">Email needs JavaScript — please message us on WhatsApp instead.</p></noscript>
+                                <p class="contact-email" id="contact-email-address">{{ $contactEmail }}</p>
+                                <div class="contact-card-actions">
+                                    <a class="btn btn-secondary" href="https://mail.google.com/mail/?view=cm&to={{ urlencode($contactEmail) }}&su=Relata%20enquiry" target="_blank" rel="noopener">Email us</a>
+                                    <button type="button" class="btn btn-ghost" data-copy-email
+                                            data-copy-value="{{ $contactEmail }}"
+                                            data-copy-target="#contact-email-address">Copy email address</button>
+                                </div>
+                                <a class="contact-mailto" href="mailto:{{ $contactEmail }}">Open in my mail app</a>
                             </div>
                         @endif
                     </div>
-                    <script>
-                        (function () {
-                            document.querySelectorAll('a[data-relata-email]').forEach(function (link) {
-                                link.addEventListener('click', function (event) {
-                                    event.preventDefault();
-                                    var address = link.dataset.emailUser + '@' + link.dataset.emailDomain;
-                                    window.location.href = 'mail' + 'to:' + address;
-                                });
-                            });
-                        })();
-                    </script>
                 @else
                     <div class="contact-panel">
                         <p class="config-note">Contact details are not configured yet. Set <code>RELATA_SUPPORT_EMAIL</code> or <code>RELATA_WHATSAPP</code> in the environment to show them on this page.</p>
